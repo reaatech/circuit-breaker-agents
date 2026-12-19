@@ -18,11 +18,11 @@
     "start": "tsx src/index.ts"
   },
   "dependencies": {
-    "@reaatech/circuit-breaker-agents": "workspace:*",
-    "@google-cloud/firestore": "^8.5.0"
+    "@google-cloud/firestore": "^9.4.1",
+    "@reaatech/circuit-breaker-agents": "workspace:*"
   },
   "devDependencies": {
-    "tsx": "^4.22.4",
-    "typescript": "^5.3.3"
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
   }
 }

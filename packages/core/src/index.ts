@@ -21,7 +21,12 @@ export type {
   CircuitState,
   ResultMetadata,
 } from './types/circuit.js';
-export { CircuitBreakerStateSchema } from './types/circuit.js';
+export {
+  CIRCUIT_ID_PATTERN,
+  CircuitBreakerStateSchema,
+  MAX_CIRCUIT_ID_LENGTH,
+  validateCircuitId,
+} from './types/circuit.js';
 export type {
   CircuitBreakerOptions,
   CorePersistenceAdapter,

@@ -177,12 +177,13 @@ describe('FirestoreAdapter', () => {
     expect(result.isLeader).toBe(false);
   });
 
-  it('should release leadership', async () => {
+  it('should release leadership without resetting the fencing token', async () => {
     await adapter.tryAcquireLeadership?.('instance-1', 5000);
     await adapter.releaseLeadership?.('instance-1');
 
     const result = await adapter.tryAcquireLeadership?.('instance-2', 5000);
     expect(result.isLeader).toBe(true);
+    expect(result.fencingToken).toBe(2);
   });
 
   it('should return healthy from healthCheck', async () => {
@@ -252,5 +253,35 @@ describe('FirestoreAdapter', () => {
     const result = await adapter.tryAcquireLeadership?.('instance-2', 5000);
     expect(result.isLeader).toBe(true);
     expect(result.fencingToken).toBe(2);
+  });
+});
+
+describe('Firestore adapter edge cases', () => {
+  it('validates leadership inputs', async () => {
+    const adapter = new FirestoreAdapter(createMockFirestore());
+    await expect(adapter.tryAcquireLeadership('', 1000)).rejects.toThrow(TypeError);
+    await expect(adapter.tryAcquireLeadership('instance', 0)).rejects.toThrow(RangeError);
+  });
+
+  it('renews the current leader lease', async () => {
+    const adapter = new FirestoreAdapter(createMockFirestore());
+    const first = await adapter.tryAcquireLeadership('instance-1', 1000);
+    const renewed = await adapter.tryAcquireLeadership('instance-1', 1000);
+    expect(renewed.fencingToken).toBe(first.fencingToken + 1);
+  });
+
+  it('handles missing and foreign leaders during release', async () => {
+    const adapter = new FirestoreAdapter(createMockFirestore());
+    await adapter.releaseLeadership('missing');
+    await adapter.tryAcquireLeadership('instance-1', 1000);
+    await adapter.releaseLeadership('instance-2');
+    const renewed = await adapter.tryAcquireLeadership('instance-1', 1000);
+    expect(renewed.isLeader).toBe(true);
+  });
+
+  it('rejects unsafe document IDs', async () => {
+    const adapter = new FirestoreAdapter(createMockFirestore());
+    await expect(adapter.loadState('nested/path')).rejects.toThrow(TypeError);
+    await expect(adapter.deleteState('nested/path')).rejects.toThrow(TypeError);
   });
 });

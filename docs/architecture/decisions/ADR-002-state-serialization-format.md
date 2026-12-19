@@ -1,16 +1,20 @@
 # ADR-002: State Serialization Format
 
 ## Status
+
 Accepted
 
 ## Context
+
 Circuit breaker state must be persisted and shared across instances. We needed a format that:
+
 - Validates on load (prevents corrupt state from propagating)
 - Is versioned (supports optimistic locking)
 - Is language-agnostic (JSON is fine)
 - Includes all fields needed for lazy transition logic
 
 ## Decision
+
 Use **Zod schemas** for runtime validation and **plain JSON objects** for serialization.
 
 ```typescript
@@ -29,13 +33,16 @@ export const CircuitBreakerStateSchema = z.object({
 ```
 
 ## Consequences
+
 - **Safety**: Corrupt or unexpected state is rejected at load time.
 - **Type safety**: `z.infer<typeof CircuitBreakerStateSchema>` gives a TypeScript type.
 - **Cost**: Zod is a runtime dependency of core (accepted trade-off for safety).
 
 ## Compliance
+
 - All persistence adapters call `CircuitBreakerStateSchema.parse()` before saving/returning state.
 - Invalid data in `loadAll()` is filtered out rather than crashing.
 
 ## Owner
+
 Architect

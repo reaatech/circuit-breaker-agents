@@ -14,6 +14,7 @@ Meta-package for circuit-breaker-agents. Re-exports all public APIs from `@reaat
 This package re-exports every public export from both sub-packages:
 
 **From `@reaatech/circuit-breaker-core`:**
+
 - Classes: `CircuitBreaker`, `StateMachine`
 - Errors: `CircuitBreakerError`, `CircuitOpenError`, `CircuitTimeoutError`
 - Strategies: `ErrorThresholdStrategy`, `ConfidenceThresholdStrategy`, `CostThresholdStrategy`, `GradualRecoveryStrategy`, `SingleRecoveryStrategy`
@@ -22,6 +23,7 @@ This package re-exports every public export from both sub-packages:
 - Types: `CircuitBreakerOptions`, `ExecutionContext`, `CircuitState`, `CircuitBreakerState`, `CircuitBreakerStats`, `ResultMetadata`, `CircuitEventType`, `CircuitEvent`, `EventHandler`, `TripStrategy`, `RecoveryStrategy`, `MetricsCollector`
 
 **From `@reaatech/circuit-breaker-persistence`:**
+
 - Adapters: `InMemoryAdapter`, `FirestoreAdapter`, `DynamoDBAdapter`, `RedisAdapter`
 - Leader election: `LeaderElection`, `MemoryLeaderElection`
 - Types: `PersistenceAdapter`, `HealthStatus`, `LeadershipResult`
@@ -50,7 +52,7 @@ import { Firestore } from '@google-cloud/firestore';
 
 const adapter = new FirestoreAdapter(
   new Firestore({ projectId: 'my-project' }),
-  'circuit_breakers'
+  'circuit_breakers',
 );
 await adapter.connect();
 
@@ -75,7 +77,7 @@ pnpm add @aws-sdk/client-dynamodb @aws-sdk/util-dynamodb  # DynamoDB
 pnpm add ioredis                                  # Redis
 ```
 
-## For Zero-Dependency Footprint
+## For a Smaller Dependency Footprint
 
 If you only need the core circuit breaker without persistence adapters, install just the core package:
 

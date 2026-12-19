@@ -101,7 +101,8 @@ export class DefaultMetricsCollector implements MetricsCollector {
     open: number;
     timeout: number;
   } {
-    return this.requests.get(circuitId) ?? { ...EMPTY_COUNTS };
+    const counts = this.requests.get(circuitId);
+    return counts ? { ...counts } : { ...EMPTY_COUNTS };
   }
 
   getStateChanges(): ReadonlyArray<{
@@ -110,25 +111,25 @@ export class DefaultMetricsCollector implements MetricsCollector {
     to: CircuitState;
     time: number;
   }> {
-    return this.stateChanges;
+    return [...this.stateChanges];
   }
 
   getDurations(circuitId?: string): ReadonlyArray<{ circuitId: string; durationMs: number }> {
     if (circuitId) return this.durations.filter((d) => d.circuitId === circuitId);
-    return this.durations;
+    return [...this.durations];
   }
 
   getConfidenceReadings(
     circuitId?: string,
   ): ReadonlyArray<{ circuitId: string; confidence: number }> {
     if (circuitId) return this.confidenceReadings.filter((c) => c.circuitId === circuitId);
-    return this.confidenceReadings;
+    return [...this.confidenceReadings];
   }
 
   getCostReadings(
     circuitId?: string,
   ): ReadonlyArray<{ circuitId: string; costUsd: number; tokens: number }> {
     if (circuitId) return this.costReadings.filter((c) => c.circuitId === circuitId);
-    return this.costReadings;
+    return [...this.costReadings];
   }
 }

@@ -1,36 +1,51 @@
 import type { CircuitBreakerStats, ResultMetadata } from '../types/circuit.js';
 import type { TripStrategy } from './TripStrategy.js';
 
+type Score = { score: number; time: number };
+
 export class ConfidenceThresholdStrategy implements TripStrategy {
   readonly name = 'confidenceThreshold';
-  private scores: Array<{ score: number; time: number }> = [];
+  private scores = new Map<string, Score[]>();
 
   constructor(
     private readonly minConfidence: number,
     private readonly windowMs: number = 60000,
-  ) {}
+  ) {
+    if (!Number.isFinite(minConfidence) || minConfidence < 0 || minConfidence > 1) {
+      throw new RangeError('ConfidenceThresholdStrategy: minConfidence must be between 0 and 1.');
+    }
+    if (!Number.isFinite(windowMs) || windowMs <= 0) {
+      throw new RangeError('ConfidenceThresholdStrategy: windowMs must be greater than zero.');
+    }
+  }
 
-  shouldTrip(): boolean {
-    this.pruneOldScores();
-    if (this.scores.length === 0) return false;
-    const avg = this.scores.reduce((sum, s) => sum + s.score, 0) / this.scores.length;
+  shouldTrip(circuitId = ''): boolean {
+    const scores = this.pruneOldScores(circuitId);
+    if (scores.length === 0) return false;
+    const avg = scores.reduce((sum, entry) => sum + entry.score, 0) / scores.length;
     return avg < this.minConfidence;
   }
 
-  recordResult(_state: CircuitBreakerStats, metadata: ResultMetadata): void {
-    if (metadata.confidence !== undefined) {
-      this.scores.push({ score: metadata.confidence, time: Date.now() });
-    }
+  recordResult(state: CircuitBreakerStats, metadata: ResultMetadata): void {
+    if (metadata.confidence === undefined || !Number.isFinite(metadata.confidence)) return;
+    const circuitId = state.circuit_id ?? '';
+    const scores = this.scores.get(circuitId) ?? [];
+    scores.push({ score: metadata.confidence, time: Date.now() });
+    this.scores.set(circuitId, scores);
   }
 
-  reset(): void {
-    this.scores.length = 0;
+  reset(circuitId?: string): void {
+    if (circuitId === undefined) this.scores.clear();
+    else this.scores.delete(circuitId);
   }
 
-  private pruneOldScores(): void {
+  private pruneOldScores(circuitId: string): Score[] {
+    const scores = this.scores.get(circuitId) ?? [];
     const cutoff = Date.now() - this.windowMs;
-    while (this.scores.length > 0 && this.scores[0].time < cutoff) {
-      this.scores.shift();
-    }
+    let firstCurrent = 0;
+    while (firstCurrent < scores.length && scores[firstCurrent].time < cutoff) firstCurrent++;
+    if (firstCurrent > 0) scores.splice(0, firstCurrent);
+    if (scores.length === 0) this.scores.delete(circuitId);
+    return scores;
   }
 }

@@ -7,6 +7,7 @@ import {
   ConfidenceThresholdStrategy,
   CostThresholdStrategy,
   DefaultMetricsCollector,
+  DynamoDBAdapter,
   ErrorThresholdStrategy,
   GradualRecoveryStrategy,
   InMemoryAdapter,
@@ -48,6 +49,7 @@ describe('circuit-breaker-agents meta-package', () => {
 
   it('should export persistence adapters', () => {
     expect(InMemoryAdapter).toBeDefined();
+    expect(DynamoDBAdapter).toBeDefined();
   });
 
   it('should export leader election', () => {

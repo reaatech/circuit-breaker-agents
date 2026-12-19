@@ -329,9 +329,9 @@ describe('CircuitBreaker', () => {
       const breaker = new CircuitBreaker({ name: 'test', persistence });
       expect(breaker.getState()).toBe('CLOSED');
 
-      await breaker.execute(() => Promise.resolve('ok'));
+      await expect(breaker.execute(() => Promise.resolve('ok'))).rejects.toThrow(CircuitOpenError);
       expect(persistence.loadState).toHaveBeenCalledWith('test');
-      expect(breaker.getState()).toBe('CLOSED');
+      expect(breaker.getState()).toBe('OPEN');
     });
 
     it('should emit persistenceError when loadState fails', async () => {

@@ -4,7 +4,11 @@ export class GradualRecoveryStrategy implements RecoveryStrategy {
   readonly name = 'gradual';
   private phases = new Map<string, number>();
 
-  constructor(private readonly maxCalls: number = 16) {}
+  constructor(private readonly maxCalls: number = 16) {
+    if (!Number.isInteger(maxCalls) || maxCalls < 1) {
+      throw new RangeError('GradualRecoveryStrategy: maxCalls must be a positive integer.');
+    }
+  }
 
   getExpectedCalls(circuitId: string): number {
     const phase = this.phases.get(circuitId) ?? 0;

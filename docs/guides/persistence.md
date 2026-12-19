@@ -27,12 +27,12 @@ On the first call to `execute(circuitId)`, the breaker loads persisted state for
 
 ## Adapter Comparison
 
-| Adapter | Best For | Latency | Leader Election |
-|---------|----------|---------|-----------------|
-| `InMemoryAdapter` | Single process / testing | <1ms | No |
-| `RedisAdapter` | Multi-instance, low latency | ~5ms | Yes (Lua scripts) |
-| `FirestoreAdapter` | GCP environments | ~50-100ms | Yes (transactions) |
-| `DynamoDBAdapter` | AWS environments | ~20-50ms | Yes (conditional writes) |
+| Adapter            | Best For                    | Latency   | Leader Election          |
+| ------------------ | --------------------------- | --------- | ------------------------ |
+| `InMemoryAdapter`  | Single process / testing    | <1ms      | No                       |
+| `RedisAdapter`     | Multi-instance, low latency | ~5ms      | Yes (Lua scripts)        |
+| `FirestoreAdapter` | GCP environments            | ~50-100ms | Yes (transactions)       |
+| `DynamoDBAdapter`  | AWS environments            | ~20-50ms  | Yes (conditional writes) |
 
 ## Optimistic Locking
 

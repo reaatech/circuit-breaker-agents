@@ -12,75 +12,75 @@ Core circuit breaker logic for agent-to-tool and agent-to-agent communication. P
 - **Two recovery strategies** — gradual (exponential ramp-up: 1, 2, 4, 8…) and single (all-or-nothing)
 - **Pluggable metrics** — built-in `DefaultMetricsCollector` and `NoOpMetricsCollector`; implement `MetricsCollector` for custom backends
 - **Event emitter** — lifecycle hooks for `stateChange`, `success`, `failure`, `timeout`, `persistenceError`, `callbackError`
-- **Zero-dependency core** — only runtime dependency is `zod` for state validation
+- **Minimal core** — only runtime dependency is `zod` for state validation
 - **Dual ESM/CJS output** — full TypeScript declarations included
 
 ## Exports
 
 ### Core Class
 
-| Export | Description |
-|--------|-------------|
+| Export           | Description                                                                                                |
+| ---------------- | ---------------------------------------------------------------------------------------------------------- |
 | `CircuitBreaker` | Main circuit breaker class with `execute()`, `getState()`, `getStats()`, event emitter, and manual control |
 
 ### State Machine
 
-| Export | Description |
-|--------|-------------|
+| Export         | Description                                                       |
+| -------------- | ----------------------------------------------------------------- |
 | `StateMachine` | Lazy-transition state machine: CLOSED → OPEN → HALF_OPEN → CLOSED |
 
 ### Error Types
 
-| Export | Parent | Description |
-|--------|--------|-------------|
-| `CircuitBreakerError` | `Error` | Base error with `code`, `circuitId`, `state` |
-| `CircuitOpenError` | `CircuitBreakerError` | Thrown when circuit is OPEN and no fallback is provided |
-| `CircuitTimeoutError` | `CircuitBreakerError` | Thrown when an operation exceeds its timeout |
+| Export                | Parent                | Description                                             |
+| --------------------- | --------------------- | ------------------------------------------------------- |
+| `CircuitBreakerError` | `Error`               | Base error with `code`, `circuitId`, `state`            |
+| `CircuitOpenError`    | `CircuitBreakerError` | Thrown when circuit is OPEN and no fallback is provided |
+| `CircuitTimeoutError` | `CircuitBreakerError` | Thrown when an operation exceeds its timeout            |
 
 ### Trip Strategies
 
-| Export | Condition |
-|--------|-----------|
-| `ErrorThresholdStrategy` | Failure count exceeds threshold within rolling window |
-| `ConfidenceThresholdStrategy` | Average response confidence drops below `minConfidence` |
-| `CostThresholdStrategy` | Cost-per-minute exceeds budget or tokens-per-call too high |
+| Export                        | Condition                                                  |
+| ----------------------------- | ---------------------------------------------------------- |
+| `ErrorThresholdStrategy`      | Failure count exceeds threshold within rolling window      |
+| `ConfidenceThresholdStrategy` | Average response confidence drops below `minConfidence`    |
+| `CostThresholdStrategy`       | Cost-per-minute exceeds budget or tokens-per-call too high |
 
 ### Recovery Strategies
 
-| Export | Behavior |
-|--------|----------|
+| Export                    | Behavior                                                 |
+| ------------------------- | -------------------------------------------------------- |
 | `GradualRecoveryStrategy` | Exponential ramp-up: 1, 2, 4, 8, 16 test calls per phase |
-| `SingleRecoveryStrategy` | All-or-nothing: one test call decides CLOSED or re-OPEN |
+| `SingleRecoveryStrategy`  | All-or-nothing: one test call decides CLOSED or re-OPEN  |
 
 ### Metrics Collectors
 
-| Export | Description |
-|--------|-------------|
+| Export                    | Description                                                                       |
+| ------------------------- | --------------------------------------------------------------------------------- |
 | `DefaultMetricsCollector` | In-memory counters for request counts, durations, state changes, confidence, cost |
-| `NoOpMetricsCollector` | Zero-overhead collector when `metricsEnabled: false` |
+| `NoOpMetricsCollector`    | Zero-overhead collector when `metricsEnabled: false`                              |
 
 ### Types
 
-| Export | Description |
-|--------|-------------|
-| `CircuitBreakerOptions` | Constructor options: thresholds, timeouts, recovery config, persistence, metrics |
-| `ExecutionContext` | Per-call context: `circuitId`, `onSuccess`, `onFailure`, `timeoutMs`, `fallback`, `forceRoute` |
-| `ResultMetadata` | Callback result: `confidence`, `costUsd`, `tokens`, `latencyMs`, `error` |
-| `CircuitState` | Union: `'CLOSED' \| 'OPEN' \| 'HALF_OPEN'` |
-| `CircuitBreakerState` | Inferred from `CircuitBreakerStateSchema` via `z.infer` |
-| `CircuitBreakerStats` | Full stats snapshot for a circuit |
-| `CircuitEventType` | Union of event type strings |
-| `CircuitEvent` | Event object with `type`, `circuit_id`, `timestamp`, `data` |
-| `EventHandler` | Callback type: `(event: CircuitEvent) => void` |
-| `TripStrategy` | Interface for custom trip strategies |
-| `RecoveryStrategy` | Interface for custom recovery strategies |
-| `MetricsCollector` | Interface for custom metrics backends |
-| `CorePersistenceAdapter` | Minimal persistence interface for core integration |
+| Export                   | Description                                                                                    |
+| ------------------------ | ---------------------------------------------------------------------------------------------- |
+| `CircuitBreakerOptions`  | Constructor options: thresholds, timeouts, recovery config, persistence, metrics               |
+| `ExecutionContext`       | Per-call context: `circuitId`, `onSuccess`, `onFailure`, `timeoutMs`, `fallback`, `forceRoute` |
+| `ResultMetadata`         | Callback result: `confidence`, `costUsd`, `tokens`, `latencyMs`, `error`                       |
+| `CircuitState`           | Union: `'CLOSED' \| 'OPEN' \| 'HALF_OPEN'`                                                     |
+| `CircuitBreakerState`    | Inferred from `CircuitBreakerStateSchema` via `z.infer`                                        |
+| `CircuitBreakerStats`    | Full stats snapshot for a circuit                                                              |
+| `CircuitEventType`       | Union of event type strings                                                                    |
+| `CircuitEvent`           | Event object with `type`, `circuit_id`, `timestamp`, `data`                                    |
+| `EventHandler`           | Callback type: `(event: CircuitEvent) => void`                                                 |
+| `TripStrategy`           | Interface for custom trip strategies                                                           |
+| `RecoveryStrategy`       | Interface for custom recovery strategies                                                       |
+| `MetricsCollector`       | Interface for custom metrics backends                                                          |
+| `CorePersistenceAdapter` | Minimal persistence interface for core integration                                             |
 
 ### Schema
 
-| Export | Description |
-|--------|-------------|
+| Export                      | Description                                          |
+| --------------------------- | ---------------------------------------------------- |
 | `CircuitBreakerStateSchema` | Zod schema for runtime validation on deserialization |
 
 ## Usage
@@ -93,7 +93,7 @@ const breaker = new CircuitBreaker({
   failureThreshold: 5,
   recoveryTimeoutMs: 30000,
   minConfidence: 0.7,
-  maxCostPerMinute: 0.50,
+  maxCostPerMinute: 0.5,
   recoveryStrategy: 'gradual',
 });
 
@@ -105,18 +105,17 @@ const result = await breaker.execute(
       confidence: computeConfidence(response),
       costUsd: estimateCost(response),
     }),
-  }
+  },
 );
 
 // Fallback when circuit is OPEN
-const safe = await breaker.execute(
-  () => primaryModel.call(prompt),
-  { fallback: () => cheaperModel.call(prompt) }
-);
+const safe = await breaker.execute(() => primaryModel.call(prompt), {
+  fallback: () => cheaperModel.call(prompt),
+});
 
 // Inspect state and stats
-breaker.getState('openai-gpt4');  // 'CLOSED' | 'OPEN' | 'HALF_OPEN'
-breaker.getStats('openai-gpt4');  // CircuitBreakerStats
+breaker.getState('openai-gpt4'); // 'CLOSED' | 'OPEN' | 'HALF_OPEN'
+breaker.getStats('openai-gpt4'); // CircuitBreakerStats
 
 // Event hooks
 breaker.on('stateChange', (event) => {
@@ -124,7 +123,7 @@ breaker.on('stateChange', (event) => {
 });
 
 // Manual control
-breaker.reset();                        // Reset to CLOSED
+breaker.reset(); // Reset to CLOSED
 breaker.forceState('openai-gpt4', 'OPEN');
 // See @reaatech/circuit-breaker-persistence for persistence and leader election
 ```

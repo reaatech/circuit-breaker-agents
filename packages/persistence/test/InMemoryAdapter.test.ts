@@ -94,3 +94,22 @@ describe('InMemoryAdapter', () => {
     expect(health.healthy).toBe(true);
   });
 });
+
+describe('InMemoryAdapter isolation regressions', () => {
+  it('does not expose stored state by reference', async () => {
+    const adapter = new InMemoryAdapter();
+    const state = makeState();
+    await adapter.saveState(state);
+    state.failure_count = 99;
+    const loaded = await adapter.loadState('test-circuit');
+    expect(loaded?.failure_count).toBe(0);
+    if (loaded) loaded.failure_count = 50;
+    expect((await adapter.loadState('test-circuit'))?.failure_count).toBe(0);
+  });
+
+  it('reports disconnected health', async () => {
+    const adapter = new InMemoryAdapter();
+    await adapter.disconnect();
+    expect((await adapter.healthCheck()).healthy).toBe(false);
+  });
+});

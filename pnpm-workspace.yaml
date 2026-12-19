@@ -1,3 +1,20 @@
 packages:
-  - 'packages/*'
-  - 'packages/examples/*'
+  - "packages/*"
+  - "packages/examples/*"
+
+allowBuilds:
+  "@biomejs/biome": true
+  esbuild: true
+  protobufjs: true
+
+minimumReleaseAgeExclude:
+  - "@aws-sdk/client-dynamodb@3.1194.0"
+
+supportedArchitectures:
+  os:
+    - linux
+    - darwin
+    - win32
+  cpu:
+    - x64
+    - arm64
