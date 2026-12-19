@@ -1,6 +1,7 @@
 import {
   type CircuitBreakerState,
   CircuitBreakerStateSchema,
+  validateCircuitId,
 } from '@reaatech/circuit-breaker-core';
 import type { HealthStatus, PersistenceAdapter } from '../types/adapter.js';
 
@@ -10,12 +11,10 @@ export class InMemoryAdapter implements PersistenceAdapter {
 
   async connect(): Promise<void> {
     this.connected = true;
-    return Promise.resolve();
   }
 
   async disconnect(): Promise<void> {
     this.connected = false;
-    return Promise.resolve();
   }
 
   isConnected(): boolean {
@@ -25,35 +24,31 @@ export class InMemoryAdapter implements PersistenceAdapter {
   async saveState(state: CircuitBreakerState): Promise<void> {
     const validated = CircuitBreakerStateSchema.parse(state);
     const existing = this.states.get(validated.circuit_id);
-    if (existing && (existing.version ?? 0) >= validated.version) {
-      return Promise.resolve(); // Don't downgrade
-    }
-    this.states.set(validated.circuit_id, validated);
-    return Promise.resolve();
+    if (existing && existing.version >= validated.version) return;
+    this.states.set(validated.circuit_id, structuredClone(validated));
   }
 
   async loadState(circuitId: string): Promise<CircuitBreakerState | null> {
-    return Promise.resolve(this.states.get(circuitId) ?? null);
+    validateCircuitId(circuitId);
+    const state = this.states.get(circuitId);
+    return state ? structuredClone(state) : null;
   }
 
   async deleteState(circuitId: string): Promise<void> {
+    validateCircuitId(circuitId);
     this.states.delete(circuitId);
-    return Promise.resolve();
   }
 
   async saveBatch(states: CircuitBreakerState[]): Promise<void> {
-    for (const state of states) {
-      await this.saveState(state);
-    }
-    return Promise.resolve();
+    for (const state of states) await this.saveState(state);
   }
 
   async loadAll(): Promise<CircuitBreakerState[]> {
-    return Promise.resolve(Array.from(this.states.values()));
+    return Array.from(this.states.values(), (state) => structuredClone(state));
   }
 
   async healthCheck(): Promise<HealthStatus> {
-    return Promise.resolve({ healthy: true });
+    return { healthy: this.connected };
   }
 
   clear(): void {

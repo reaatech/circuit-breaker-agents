@@ -9,20 +9,20 @@
 
 ## Project Context
 
-You are implementing the core circuit breaker logic for `circuit-breaker-agents`. This library extracts patterns from three production systems. Your code must be zero-dependency, race-condition-safe, and suitable for both Node.js and edge runtimes.
+You are implementing the core circuit breaker logic for `circuit-breaker-agents`. This library extracts patterns from three production systems. Your code must have a minimal runtime footprint, be race-condition-safe, and suitable for Node.js deployments.
 
 ## Files You Own
 
-| File | Purpose |
-|------|---------|
-| `packages/core/src/CircuitBreaker.ts` | Main circuit breaker class |
-| `packages/core/src/CircuitBreakerError.ts` | Error types |
-| `packages/core/src/StateMachine.ts` | State transition logic |
-| `packages/core/src/strategies/*.ts` | Trip and recovery strategies |
-| `packages/core/src/types/*.ts` | Type definitions and Zod schemas |
-| `packages/core/src/metrics/MetricsCollector.ts` | Built-in metrics |
-| `packages/core/src/index.ts` | Public exports |
-| `packages/core/test/*.test.ts` | Unit tests |
+| File                                            | Purpose                          |
+| ----------------------------------------------- | -------------------------------- |
+| `packages/core/src/CircuitBreaker.ts`           | Main circuit breaker class       |
+| `packages/core/src/CircuitBreakerError.ts`      | Error types                      |
+| `packages/core/src/StateMachine.ts`             | State transition logic           |
+| `packages/core/src/strategies/*.ts`             | Trip and recovery strategies     |
+| `packages/core/src/types/*.ts`                  | Type definitions and Zod schemas |
+| `packages/core/src/metrics/MetricsCollector.ts` | Built-in metrics                 |
+| `packages/core/src/index.ts`                    | Public exports                   |
+| `packages/core/test/*.test.ts`                  | Unit tests                       |
 
 ## Reference Implementations
 
@@ -112,6 +112,7 @@ interface ExecutionContext {
 ### Race-Condition Safety
 
 Node.js is single-threaded but async operations can interleave. Ensure:
+
 - State reads/writes to the in-memory Map are atomic
 - `getState()` + `recordSuccess()` sequences are safe
 - No `await` between state check and state update in critical paths
@@ -143,9 +144,11 @@ Node.js is single-threaded but async operations can interleave. Ensure:
 ## Deliverables by Phase
 
 ### Phase 0
+
 - [ ] Read and document patterns from ask-gm and agent-mesh reference implementations
 
 ### Phase 1
+
 - [ ] `packages/core/src/types/circuit.ts` — Zod schema + TS types
 - [ ] `packages/core/src/types/config.ts` — Options interfaces
 - [ ] `packages/core/src/types/events.ts` — Event types
@@ -157,5 +160,6 @@ Node.js is single-threaded but async operations can interleave. Ensure:
 - [ ] Unit tests for all above
 
 ### Phase 3
+
 - [ ] Review integration with persistence layer
 - [ ] Review examples for API correctness

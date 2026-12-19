@@ -12,10 +12,10 @@
 
 1. **Fail fast, recover gradually** — OPEN state rejects immediately; HALF_OPEN uses exponential ramp-up (1, 2, 4, 8...)
 2. **In-memory first, persist async** — State decisions happen in memory; persistence is best-effort async
-3. **Leader-elected persistence** — Only one instance writes to shared storage to prevent quota exhaustion
+3. **Optional leader-election primitives** — Adapters expose leases and fencing tokens for coordinated shared writes
 4. **Fencing tokens for split-brain safety** — Atomic increments prevent network partition issues
 5. **Graceful degradation** — If persistence fails, circuit breaker continues operating in-memory
-6. **Zero-dependency core** — Core package has no external dependencies; adapters are optional
+6. **Minimal-dependency core** — Only Zod is required for runtime state validation
 
 ## Key Concepts
 
@@ -23,11 +23,11 @@
 
 Standard circuit breakers (opossum, cockatiel) key by **host** (hostname, URL). This is wrong for agent systems:
 
-| Granularity | Key Example | Use Case |
-|-------------|-------------|----------|
-| **Per-host** | `api.openai.com` | Traditional HTTP client — one breaker per API domain |
-| **Per-agent** | `it-helpdesk-agent` | Agent mesh — one breaker per agent endpoint |
-| **Per-tool** | `openai-gpt4:code-interpreter` | Agent with multiple tools — one breaker per tool |
+| Granularity   | Key Example                    | Use Case                                             |
+| ------------- | ------------------------------ | ---------------------------------------------------- |
+| **Per-host**  | `api.openai.com`               | Traditional HTTP client — one breaker per API domain |
+| **Per-agent** | `it-helpdesk-agent`            | Agent mesh — one breaker per agent endpoint          |
+| **Per-tool**  | `openai-gpt4:code-interpreter` | Agent with multiple tools — one breaker per tool     |
 
 This library supports all three, but **per-tool is the default and recommended granularity** for agent systems. A single agent may have tools with different reliability characteristics (e.g., a web search tool that times out vs. a code interpreter that returns quickly).
 
@@ -40,6 +40,7 @@ A circuit is uniquely identified by a `circuitId` string. The library does not e
 ```
 
 Examples:
+
 - `openai-gpt4` — per-agent breaker
 - `openai-gpt4:web-search` — per-tool breaker
 - `openai-gpt4:web-search:us-east1` — per-tool per-region
@@ -73,14 +74,14 @@ Examples:
 
 ### State Transitions
 
-| From | To | Trigger | Notes |
-|------|-----|---------|-------|
-| CLOSED | OPEN | `failureCount >= failureThreshold` | Immediate |
-| OPEN | HALF_OPEN | `elapsed >= recoveryTimeout * backoffMultiplier` | Lazy transition in `getState()` |
-| HALF_OPEN | CLOSED | `completedCalls >= expectedCalls` | All test calls must succeed |
-| HALF_OPEN | OPEN | Any failure during test | Immediate, reset completed calls |
-| HALF_OPEN | OPEN | `elapsed >= halfOpenTimeout` | Safety timeout forces reopen |
-| ANY | CLOSED | Manual `reset()` | Clears all counters |
+| From      | To        | Trigger                                          | Notes                            |
+| --------- | --------- | ------------------------------------------------ | -------------------------------- |
+| CLOSED    | OPEN      | `failureCount >= failureThreshold`               | Immediate                        |
+| OPEN      | HALF_OPEN | `elapsed >= recoveryTimeout * backoffMultiplier` | Lazy transition in `getState()`  |
+| HALF_OPEN | CLOSED    | `completedCalls >= expectedCalls`                | All test calls must succeed      |
+| HALF_OPEN | OPEN      | Any failure during test                          | Immediate, reset completed calls |
+| HALF_OPEN | OPEN      | `elapsed >= halfOpenTimeout`                     | Safety timeout forces reopen     |
+| ANY       | CLOSED    | Manual `reset()`                                 | Clears all counters              |
 
 ### Critical Design Decision: Auto-Transition in `getState()`
 
@@ -115,18 +116,9 @@ getState(circuitId: string): CircuitState {
 
 **Why this matters**: No timer management, no `setTimeout` races, no missed transitions during high load. The transition happens on the next state check.
 
-### Critical Design Decision: Completed-Call Tracking in HALF_OPEN
+### Critical Design Decision: Bounded HALF_OPEN Concurrency
 
-Early implementations tracked "started calls" in HALF_OPEN, which allowed more in-flight requests than intended. This library tracks **completed calls** (success + failure):
-
-```typescript
-interface HalfOpenState {
-  expectedCalls: number;    // Set when entering HALF_OPEN (1, 2, 4, 8...)
-  completedCalls: number;   // Incremented on both success and failure
-}
-```
-
-A call is "allowed" in HALF_OPEN only if `completedCalls < expectedCalls`. This ensures proper recovery testing without in-flight overrun.
+HALF_OPEN tracks both completed calls and in-flight calls. A call is allowed only when their sum is below `expectedCalls`; successful and failed calls increment the completed count. This preserves recovery probing capacity without allowing unbounded concurrent requests.
 
 ### Exponential Backoff on Repeated Failures
 
@@ -148,24 +140,21 @@ This prevents hammering a struggling service with recovery attempts.
 ```typescript
 class CircuitBreaker {
   constructor(options: CircuitBreakerOptions);
-  
+
   // Primary execution API
-  async execute<T>(
-    operation: () => Promise<T>,
-    context?: ExecutionContext
-  ): Promise<T>;
-  
+  async execute<T>(operation: () => Promise<T>, context?: ExecutionContext): Promise<T>;
+
   // State inspection
   getState(circuitId?: string): CircuitState;
   getStats(circuitId?: string): CircuitBreakerStats;
-  
+
   // Result reporting (for confidence/cost tracking)
   recordResult(circuitId: string, result: ResultMetadata): void;
-  
+
   // Manual control
   reset(circuitId?: string): void;
   forceState(circuitId: string, state: CircuitState): void;
-  
+
   // Event handling
   on(event: CircuitEventType, handler: EventHandler): void;
   off(event: CircuitEventType, handler: EventHandler): void;
@@ -178,16 +167,16 @@ class CircuitBreaker {
 interface ExecutionContext {
   /** Circuit ID override (defaults to options.name) */
   circuitId?: string;
-  
+
   /** Extract metadata from result for confidence/cost tracking */
   onSuccess?: (result: unknown) => ResultMetadata;
-  
+
   /** Extract metadata from error for classification */
   onFailure?: (error: unknown) => ResultMetadata;
-  
+
   /** Timeout for this specific operation */
   timeoutMs?: number;
-  
+
   /** Fallback operation if circuit is OPEN */
   fallback?: () => Promise<unknown>;
 }
@@ -212,33 +201,33 @@ interface ResultMetadata {
 interface CircuitBreakerOptions {
   /** Unique circuit identifier */
   name: string;
-  
+
   // Error-based tripping
-  failureThreshold?: number;        // default: 5
-  failureWindowMs?: number;         // default: 60000
-  
+  failureThreshold?: number; // default: 5
+  failureWindowMs?: number; // default: 60000
+
   // Confidence-based tripping
-  minConfidence?: number;           // default: 0.7
-  confidenceWindowMs?: number;      // default: 60000
-  
+  minConfidence?: number; // default: 0.7
+  confidenceWindowMs?: number; // default: 60000
+
   // Cost-based tripping
-  maxCostPerMinute?: number;        // default: Infinity
-  maxTokensPerCall?: number;        // default: Infinity
-  
+  maxCostPerMinute?: number; // default: Infinity
+  maxTokensPerCall?: number; // default: Infinity
+
   // Recovery
-  recoveryTimeoutMs?: number;       // default: 30000
-  halfOpenTimeoutMs?: number;       // default: 60000
-  recoveryStrategy?: 'gradual' | 'single';  // default: 'gradual'
-  maxBackoffMultiplier?: number;    // default: 8
-  
+  recoveryTimeoutMs?: number; // default: 30000
+  halfOpenTimeoutMs?: number; // default: 60000
+  recoveryStrategy?: 'gradual' | 'single'; // default: 'gradual'
+  maxBackoffMultiplier?: number; // default: 8
+
   // Timeouts
-  requestTimeoutMs?: number;        // default: 30000
-  
+  requestTimeoutMs?: number; // default: 30000
+
   // Persistence
   persistence?: PersistenceAdapter;
-  
+
   // Metrics
-  metricsEnabled?: boolean;         // default: true
+  metricsEnabled?: boolean; // default: true
   metricsCollector?: MetricsCollector;
 }
 ```
@@ -247,7 +236,7 @@ interface CircuitBreakerOptions {
 
 ```typescript
 // Phase 0: 1 test request
-// Phase 1: 2 test requests  
+// Phase 1: 2 test requests
 // Phase 2: 4 test requests
 // Phase 3: 8 test requests
 // Phase 4+: 16 test requests (configurable max)
@@ -268,7 +257,7 @@ class CircuitBreakerError extends Error {
     public readonly code: string,
     public readonly circuitId: string,
     public readonly state: CircuitState,
-    options?: { cause?: Error }
+    options?: { cause?: Error },
   );
 }
 ```
@@ -312,10 +301,10 @@ Only one instance writes state to shared storage:
 
 ```typescript
 interface LeaderElectionState {
-  leaderId: string;       // Instance ID (prefer HOSTNAME over K_REVISION)
-  acquiredAt: number;     // Timestamp
+  leaderId: string; // Instance ID (prefer HOSTNAME over K_REVISION)
+  acquiredAt: number; // Timestamp
   leaseExpiresAt: number; // Timestamp + lease duration
-  fencingToken: number;   // Atomic increment on each leadership change
+  fencingToken: number; // Atomic increment on each leadership change
 }
 ```
 
@@ -331,20 +320,20 @@ interface PersistenceAdapter {
   connect(): Promise<void>;
   disconnect(): Promise<void>;
   isConnected(): boolean;
-  
+
   // State operations
   saveState(state: CircuitBreakerState): Promise<void>;
   loadState(circuitId: string): Promise<CircuitBreakerState | null>;
   deleteState(circuitId: string): Promise<void>;
-  
+
   // Batch operations
   saveBatch(states: CircuitBreakerState[]): Promise<void>;
   loadAll(): Promise<CircuitBreakerState[]>;
-  
+
   // Leader election (optional — adapters can omit if not needed)
   tryAcquireLeadership(instanceId: string, leaseMs: number): Promise<LeadershipResult>;
   releaseLeadership(instanceId: string): Promise<void>;
-  
+
   // Health
   healthCheck(): Promise<HealthStatus>;
 }
@@ -368,6 +357,7 @@ class FirestoreAdapter implements PersistenceAdapter {
 ```
 
 **Document structure**:
+
 ```
 Collection: circuit_breakers
 Document ID: {circuitId}
@@ -400,6 +390,7 @@ class DynamoDBAdapter implements PersistenceAdapter {
 ```
 
 **Table design** (single-table):
+
 ```
 PK: CIRCUIT#{circuitId}
 SK: STATE
@@ -418,6 +409,7 @@ Attributes:
 ```
 
 **Conditional writes**: Uses `ConditionExpression` for optimistic locking:
+
 ```
 attribute_not_exists(version) OR version < :localVersion
 ```
@@ -513,27 +505,26 @@ await breaker.execute(() => defaultAgent.call(), { forceRoute: true });
 
 ### Built-in Metrics
 
-| Metric | Type | Labels |
-|--------|------|--------|
-| `circuit_breaker_state` | Gauge | circuit_id, state |
-| `circuit_breaker_requests_total` | Counter | circuit_id, status (success/failure/open) |
-| `circuit_breaker_request_duration_ms` | Histogram | circuit_id |
-| `circuit_breaker_transitions_total` | Counter | circuit_id, from, to |
-| `circuit_breaker_confidence_avg` | Gauge | circuit_id |
-| `circuit_breaker_cost_usd_total` | Counter | circuit_id |
+| Metric                                | Type      | Labels                                    |
+| ------------------------------------- | --------- | ----------------------------------------- |
+| `circuit_breaker_state`               | Gauge     | circuit_id, state                         |
+| `circuit_breaker_requests_total`      | Counter   | circuit_id, status (success/failure/open) |
+| `circuit_breaker_request_duration_ms` | Histogram | circuit_id                                |
+| `circuit_breaker_transitions_total`   | Counter   | circuit_id, from, to                      |
+| `circuit_breaker_confidence_avg`      | Gauge     | circuit_id                                |
+| `circuit_breaker_cost_usd_total`      | Counter   | circuit_id                                |
 
 ### Event Types
 
 ```typescript
 type CircuitEventType =
-  | 'stateChange'      // CLOSED -> OPEN, OPEN -> HALF_OPEN, etc.
-  | 'success'          // Operation succeeded
-  | 'failure'          // Operation failed
-  | 'timeout'          // Operation timed out
+  | 'stateChange' // CLOSED -> OPEN, OPEN -> HALF_OPEN, etc.
+  | 'success' // Operation succeeded
+  | 'failure' // Operation failed
+  | 'timeout' // Operation timed out
   | 'persistenceError' // Persistence operation failed
-  | 'callbackError';   // Error in callback handler (onSuccess/onFailure/event)
+  | 'callbackError'; // Error in callback handler (onSuccess/onFailure/event)
 ```
-
 
 ## File Structure
 
@@ -608,18 +599,19 @@ circuit-breaker-agents/
 
 ## Performance Targets
 
-| Metric | Target | Notes |
-|--------|--------|-------|
-| State check latency (p50) | < 1ms | In-memory Map lookup |
-| State check latency (p99) | < 5ms | Including lazy transition check |
-| State transition latency | < 10ms | In-memory update |
-| Persistence latency | < 100ms | Firestore write (async, leader only) |
-| Memory overhead | < 1KB per circuit | In-memory state storage |
-| Bundle size (core) | < 50KB gzipped | Zero dependencies |
+| Metric                    | Target            | Notes                                |
+| ------------------------- | ----------------- | ------------------------------------ |
+| State check latency (p50) | < 1ms             | In-memory Map lookup                 |
+| State check latency (p99) | < 5ms             | Including lazy transition check      |
+| State transition latency  | < 10ms            | In-memory update                     |
+| Persistence latency       | < 100ms           | Firestore write (async, leader only) |
+| Memory overhead           | < 1KB per circuit | In-memory state storage              |
+| Bundle size (core)        | < 50KB gzipped    | Zero dependencies                    |
 
 ## Testing Strategy
 
 ### Unit Tests
+
 - State machine transitions (all 9 transitions)
 - Trip strategy calculations (error rate, confidence avg, cost rate)
 - Recovery phase progression (1, 2, 4, 8, max)
@@ -627,11 +619,13 @@ circuit-breaker-agents/
 - Event emission
 
 ### Integration Tests
+
 - Persistence adapter operations (save/load/leader election)
 - Multi-instance coordination (mocked leader election)
 - State restore at startup
 
 ### Chaos Tests
+
 - Persistence failure during operation
 - Leader election failure
 - Network partition simulation
@@ -659,6 +653,7 @@ const result = await breaker.execute(() => callAgent());
 ```
 
 Key differences:
+
 - **Auto-transition**: `getState()` handles OPEN→HALF_OPEN lazily; no manual timer management
 - **Completed-call tracking**: HALF_OPEN tracks completed calls, not started calls
 - **Fencing tokens**: Leader election uses atomic increments, not in-memory counters
@@ -666,6 +661,7 @@ Key differences:
 ### From agent-mesh
 
 agent-mesh uses a singleton `CircuitBreaker` class with separate persistence. This library is similar but adds:
+
 - **Per-tool granularity**: `circuitId` can be `{agent}:{tool}` not just `{agent}`
 - **Confidence/cost tracking**: Built-in strategies, not just error-based
 - **Gradual recovery**: 1, 2, 4, 8... instead of fixed 3 test calls
@@ -673,6 +669,7 @@ agent-mesh uses a singleton `CircuitBreaker` class with separate persistence. Th
 ## Future Extensibility
 
 ### Planned
+
 - PostgreSQL persistence adapter
 - MongoDB persistence adapter
 - Distributed circuit breaker coordination (Raft-based)
@@ -680,6 +677,7 @@ agent-mesh uses a singleton `CircuitBreaker` class with separate persistence. Th
 - WebSocket real-time state dashboard
 
 ### Extension Points
+
 - Custom `TripStrategy` interface
 - Custom `RecoveryStrategy` interface
 - Custom `PersistenceAdapter` interface

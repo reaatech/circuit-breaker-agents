@@ -19,12 +19,12 @@ Persistence adapters for circuit breaker state — survive restarts and share st
 
 ### Adapters
 
-| Export | Dependency | Description |
-|--------|-----------|-------------|
-| `InMemoryAdapter` | none | `Map`-backed, ephemeral, zero setup |
-| `FirestoreAdapter` | `@google-cloud/firestore` (peer) | GCP-native, transactional writes, leader election |
-| `DynamoDBAdapter` | `@aws-sdk/client-dynamodb` (peer) | AWS-native, single-table, conditional writes, TTL |
-| `RedisAdapter` | `ioredis` (peer) | Lua-scripted atomic ops, pub/sub support, leader election |
+| Export             | Dependency                        | Description                                               |
+| ------------------ | --------------------------------- | --------------------------------------------------------- |
+| `InMemoryAdapter`  | none                              | `Map`-backed, ephemeral, zero setup                       |
+| `FirestoreAdapter` | `@google-cloud/firestore` (peer)  | GCP-native, transactional writes, leader election         |
+| `DynamoDBAdapter`  | `@aws-sdk/client-dynamodb` (peer) | AWS-native, single-table, conditional writes, TTL         |
+| `RedisAdapter`     | `ioredis` (peer)                  | Lua-scripted atomic ops, pub/sub support, leader election |
 
 ### Subpath Exports
 
@@ -32,32 +32,32 @@ Persistence adapters for circuit breaker state — survive restarts and share st
 // Direct imports — avoid loading unused peer dependencies
 import { FirestoreAdapter } from '@reaatech/circuit-breaker-persistence/adapters/firestore';
 import { DynamoDBAdapter } from '@reaatech/circuit-breaker-persistence/adapters/dynamodb';
-import { RedisAdapter }      from '@reaatech/circuit-breaker-persistence/adapters/redis';
+import { RedisAdapter } from '@reaatech/circuit-breaker-persistence/adapters/redis';
 ```
 
 ### Leader Election
 
-| Export | Description |
-|--------|-------------|
-| `LeaderElection` | Abstract class: lease-based with `tryAcquireLeadership()` / `releaseLeadership()` |
-| `MemoryLeaderElection` | In-process leader election for testing and single-instance deployments |
+| Export                 | Description                                                                       |
+| ---------------------- | --------------------------------------------------------------------------------- |
+| `LeaderElection`       | Abstract class: lease-based with `tryAcquireLeadership()` / `releaseLeadership()` |
+| `MemoryLeaderElection` | In-process leader election for testing and single-instance deployments            |
 
 ### Types
 
-| Export | Description |
-|--------|-------------|
+| Export               | Description                                                                                                                                                     |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `PersistenceAdapter` | Interface: `connect`, `disconnect`, `saveState`, `loadState`, `deleteState`, `saveBatch`, `loadAll`, `tryAcquireLeadership`, `releaseLeadership`, `healthCheck` |
-| `HealthStatus` | Result: `{ healthy: boolean, latencyMs?: number, message?: string }` |
-| `LeadershipResult` | Result: `{ isLeader: boolean, fencingToken: number }` |
+| `HealthStatus`       | Result: `{ healthy: boolean, latencyMs?: number, message?: string }`                                                                                            |
+| `LeadershipResult`   | Result: `{ isLeader: boolean, fencingToken: number }`                                                                                                           |
 
 ## Adapter Comparison
 
-| Adapter | Best For | Latency | Leader Election |
-|---------|----------|---------|-----------------|
-| `InMemoryAdapter` | Testing / single process | <1ms | No |
-| `RedisAdapter` | Multi-instance, low latency | ~5ms | Yes (Lua scripts) |
-| `FirestoreAdapter` | GCP environments | ~50-100ms | Yes (transactions) |
-| `DynamoDBAdapter` | AWS environments | ~20-50ms | Yes (conditional writes) |
+| Adapter            | Best For                    | Latency   | Leader Election          |
+| ------------------ | --------------------------- | --------- | ------------------------ |
+| `InMemoryAdapter`  | Testing / single process    | <1ms      | No                       |
+| `RedisAdapter`     | Multi-instance, low latency | ~5ms      | Yes (Lua scripts)        |
+| `FirestoreAdapter` | GCP environments            | ~50-100ms | Yes (transactions)       |
+| `DynamoDBAdapter`  | AWS environments            | ~20-50ms  | Yes (conditional writes) |
 
 ## Usage
 
@@ -83,7 +83,7 @@ import { Firestore } from '@google-cloud/firestore';
 
 const adapter = new FirestoreAdapter(
   new Firestore({ projectId: 'my-project' }),
-  'circuit_breakers'
+  'circuit_breakers',
 );
 await adapter.connect();
 ```
@@ -97,7 +97,7 @@ import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 
 const adapter = new DynamoDBAdapter(
   new DynamoDBClient({ region: 'us-east-1' }),
-  'circuit_breakers'
+  'circuit_breakers',
 );
 await adapter.connect();
 ```
@@ -109,10 +109,7 @@ import { CircuitBreaker } from '@reaatech/circuit-breaker-core';
 import { RedisAdapter } from '@reaatech/circuit-breaker-persistence';
 import { Redis } from 'ioredis';
 
-const adapter = new RedisAdapter(
-  new Redis({ host: 'localhost', port: 6379 }),
-  'cb'
-);
+const adapter = new RedisAdapter(new Redis({ host: 'localhost', port: 6379 }), 'cb');
 await adapter.connect();
 ```
 
@@ -133,9 +130,9 @@ if (result.isLeader) {
 
 ```typescript
 const health = await adapter.healthCheck();
-console.log(health.healthy);     // boolean
-console.log(health.latencyMs);   // optional — response time
-console.log(health.message);     // optional — error details if unhealthy
+console.log(health.healthy); // boolean
+console.log(health.latencyMs); // optional — response time
+console.log(health.message); // optional — error details if unhealthy
 ```
 
 ## Optimistic Locking

@@ -1,15 +1,17 @@
 import {
   type CircuitBreakerState,
   CircuitBreakerStateSchema,
+  validateCircuitId,
 } from '@reaatech/circuit-breaker-core';
 import type { Redis } from 'ioredis';
 import type { HealthStatus, LeadershipResult, PersistenceAdapter } from '../types/adapter.js';
 import { parseState } from '../utils/parseState.js';
+import { validateLeadershipRequest } from '../utils/validation.js';
 
 const SAVE_SCRIPT = `
   local current = redis.call('HGET', KEYS[1], 'version')
   if not current or tonumber(current) < tonumber(ARGV[1]) then
-    redis.call('HMSET', KEYS[1], unpack(ARGV, 2, #ARGV))
+    redis.call('HMSET', KEYS[1], unpack(ARGV, 2, #ARGV - 1))
     redis.call('EXPIRE', KEYS[1], ARGV[#ARGV])
     return 1
   end
@@ -24,7 +26,14 @@ export class RedisAdapter implements PersistenceAdapter {
     private readonly redis: Redis,
     private readonly keyPrefix: string = 'cb',
     private readonly ttlSeconds: number = 86400,
-  ) {}
+  ) {
+    if (!/^[a-zA-Z0-9_.:-]+$/.test(keyPrefix)) {
+      throw new TypeError('Redis keyPrefix contains unsupported characters.');
+    }
+    if (!Number.isInteger(ttlSeconds) || ttlSeconds < 1) {
+      throw new RangeError('Redis ttlSeconds must be a positive integer.');
+    }
+  }
 
   async connect(): Promise<void> {
     await this.redis.ping();
@@ -69,10 +78,10 @@ export class RedisAdapter implements PersistenceAdapter {
       validated.version.toString(),
     ];
 
-    if (validated.last_failure_time !== undefined) {
-      args.push('last_failure_time', validated.last_failure_time.toString());
-    }
-
+    args.push(
+      'last_failure_time',
+      validated.last_failure_time === undefined ? '' : validated.last_failure_time.toString(),
+    );
     args.push(this.ttlSeconds.toString());
 
     try {
@@ -124,7 +133,8 @@ export class RedisAdapter implements PersistenceAdapter {
         const pipelineResults = await pipeline.exec();
 
         if (pipelineResults) {
-          for (const [, data] of pipelineResults) {
+          for (const [error, data] of pipelineResults) {
+            if (error) throw error;
             if (data && typeof data === 'object') {
               const parsed = parseState(this.parseRedisHash(data as Record<string, string>));
               if (parsed) results.push(parsed);
@@ -138,6 +148,7 @@ export class RedisAdapter implements PersistenceAdapter {
   }
 
   async tryAcquireLeadership(instanceId: string, leaseMs: number): Promise<LeadershipResult> {
+    validateLeadershipRequest(instanceId, leaseMs);
     const key = `${this.keyPrefix}:leader`;
     const now = Date.now();
     const leaseExpiry = now + leaseMs;
@@ -176,7 +187,7 @@ export class RedisAdapter implements PersistenceAdapter {
     const lua = `
       local current = redis.call('HGET', KEYS[1], 'leader_id')
       if current == ARGV[1] then
-        redis.call('DEL', KEYS[1])
+        redis.call('HDEL', KEYS[1], 'leader_id', 'lease_expires_at')
         return 1
       end
       return 0
@@ -195,6 +206,7 @@ export class RedisAdapter implements PersistenceAdapter {
   }
 
   private key(circuitId: string): string {
+    validateCircuitId(circuitId);
     return `${this.keyPrefix}:circuit:${circuitId}`;
   }
 

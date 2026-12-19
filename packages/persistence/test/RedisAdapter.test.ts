@@ -84,7 +84,7 @@ function createMockRedis(): Redis {
             store.set(key, map);
           }
           // args are: version, k1, v1, k2, v2, ...
-          for (let i = 1; i < args.length; i += 2) {
+          for (let i = 1; i < args.length - 1; i += 2) {
             if (args[i] && args[i + 1] !== undefined) {
               map.set(args[i], args[i + 1]);
             }
@@ -94,12 +94,13 @@ function createMockRedis(): Redis {
         return 0;
       }
 
-      // Simulate release leader script (contains DEL)
-      if (script.includes('leader_id') && script.includes('DEL')) {
+      // Simulate release leader script while retaining the fencing token.
+      if (script.includes('leader_id') && script.includes('HDEL')) {
         const instanceId = args[0];
         const leaderMap = store.get(key);
         if (leaderMap?.get('leader_id') === instanceId) {
-          store.delete(key);
+          leaderMap.delete('leader_id');
+          leaderMap.delete('lease_expires_at');
           return 1;
         }
         return 0;
@@ -244,13 +245,14 @@ describe('RedisAdapter', () => {
     expect(result.isLeader).toBe(false);
   });
 
-  it('should release leadership', async () => {
+  it('should release leadership without resetting the fencing token', async () => {
     await adapter.connect();
     await adapter.tryAcquireLeadership?.('instance-1', 5000);
     await adapter.releaseLeadership?.('instance-1');
 
     const result = await adapter.tryAcquireLeadership?.('instance-2', 5000);
     expect(result.isLeader).toBe(true);
+    expect(result.fencingToken).toBe(2);
   });
 
   it('should return healthy from healthCheck', async () => {
@@ -328,5 +330,68 @@ describe('RedisAdapter', () => {
     await adapter.saveState(state);
     const loaded = await adapter.loadState('test-circuit');
     expect(loaded?.circuit_id).toBe('test-circuit');
+  });
+});
+
+describe('Redis persistence regressions', () => {
+  it('writes balanced hash fields and clears a previous failure timestamp', async () => {
+    const redis = createMockRedis();
+    const adapter = new RedisAdapter(redis);
+    await adapter.connect();
+    await adapter.saveState(makeState({ last_failure_time: 123, version: 1 }));
+    await adapter.saveState(makeState({ version: 2 }));
+
+    const loaded = await adapter.loadState('test-circuit');
+    expect(loaded?.last_failure_time).toBeUndefined();
+    const evalsha = redis.evalsha as ReturnType<typeof vi.fn>;
+    const args = evalsha.mock.calls.at(-1)?.slice(3) as string[];
+    expect((args.length - 2) % 2).toBe(0);
+    expect(args.at(-1)).toBe('86400');
+  });
+
+  it('rejects circuit IDs that are unsafe for persistent keys', async () => {
+    const adapter = new RedisAdapter(createMockRedis());
+    await expect(adapter.loadState('../other')).rejects.toThrow(TypeError);
+  });
+});
+
+describe('Redis adapter edge cases', () => {
+  it('validates constructor and leadership inputs', async () => {
+    const redis = createMockRedis();
+    expect(() => new RedisAdapter(redis, 'bad*prefix')).toThrow(TypeError);
+    expect(() => new RedisAdapter(redis, 'cb', 0)).toThrow(RangeError);
+    const adapter = new RedisAdapter(redis);
+    await expect(adapter.tryAcquireLeadership('', 1000)).rejects.toThrow(TypeError);
+    await expect(adapter.tryAcquireLeadership('instance', 0)).rejects.toThrow(RangeError);
+  });
+
+  it('disconnects the owned client and updates connection state', async () => {
+    const redis = createMockRedis();
+    Object.assign(redis, { status: 'ready' });
+    const adapter = new RedisAdapter(redis);
+    await adapter.connect();
+    await adapter.disconnect();
+    expect(adapter.isConnected()).toBe(false);
+    expect(redis.quit).toHaveBeenCalledOnce();
+  });
+
+  it('surfaces non-NOSCRIPT evaluation failures', async () => {
+    const redis = createMockRedis();
+    const adapter = new RedisAdapter(redis);
+    await adapter.connect();
+    redis.evalsha = vi.fn(async () => {
+      throw new Error('redis read only replica');
+    });
+    await expect(adapter.saveState(makeState())).rejects.toThrow('read only replica');
+  });
+
+  it('uses direct evaluation when script loading returns no SHA', async () => {
+    const redis = createMockRedis();
+    redis.script = vi.fn(async () => null) as unknown as Redis['script'];
+    const adapter = new RedisAdapter(redis);
+    await adapter.connect();
+    await adapter.saveState(makeState());
+    expect((await adapter.loadState('test-circuit'))?.circuit_id).toBe('test-circuit');
+    expect(redis.eval).toHaveBeenCalled();
   });
 });

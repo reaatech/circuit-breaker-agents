@@ -2,9 +2,11 @@ import type { Firestore } from '@google-cloud/firestore';
 import {
   type CircuitBreakerState,
   CircuitBreakerStateSchema,
+  validateCircuitId,
 } from '@reaatech/circuit-breaker-core';
 import type { HealthStatus, LeadershipResult, PersistenceAdapter } from '../types/adapter.js';
 import { parseState } from '../utils/parseState.js';
+import { validateLeadershipRequest } from '../utils/validation.js';
 
 interface FirestoreLeaderState {
   leader_id: string;
@@ -60,6 +62,7 @@ export class FirestoreAdapter implements PersistenceAdapter {
   }
 
   async loadState(circuitId: string): Promise<CircuitBreakerState | null> {
+    validateCircuitId(circuitId);
     const doc = await this.firestore.collection(this.collectionName).doc(circuitId).get();
     if (!doc.exists) return null;
 
@@ -70,6 +73,7 @@ export class FirestoreAdapter implements PersistenceAdapter {
   }
 
   async deleteState(circuitId: string): Promise<void> {
+    validateCircuitId(circuitId);
     await this.firestore.collection(this.collectionName).doc(circuitId).delete();
   }
 
@@ -94,6 +98,7 @@ export class FirestoreAdapter implements PersistenceAdapter {
   }
 
   async tryAcquireLeadership(instanceId: string, leaseMs: number): Promise<LeadershipResult> {
+    validateLeadershipRequest(instanceId, leaseMs);
     const leaderRef = this.firestore.collection(this.leaderCollectionName).doc(this.leaderDocId);
     const now = Date.now();
     const leaseExpiry = now + leaseMs;
@@ -126,7 +131,7 @@ export class FirestoreAdapter implements PersistenceAdapter {
         return;
       }
 
-      if (data.lease_expires_at < now || data.leader_id === instanceId) {
+      if (data.lease_expires_at <= now || data.leader_id === instanceId) {
         const newToken = data.fencing_token + 1;
         transaction.update(leaderRef, {
           leader_id: instanceId,
@@ -150,7 +155,12 @@ export class FirestoreAdapter implements PersistenceAdapter {
       if (!doc.exists) return;
       const data = doc.data() as FirestoreLeaderState | undefined;
       if (data && data.leader_id === instanceId) {
-        transaction.delete(leaderRef);
+        transaction.set(leaderRef, {
+          leader_id: '',
+          lease_expires_at: 0,
+          fencing_token: data.fencing_token,
+          updated_at: Date.now(),
+        });
       }
     });
   }

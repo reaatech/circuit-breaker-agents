@@ -15,6 +15,7 @@ export default defineConfig({
   external: [
     '@google-cloud/firestore',
     '@aws-sdk/client-dynamodb',
+    '@aws-sdk/util-dynamodb',
     'ioredis',
     '@reaatech/circuit-breaker-core',
   ],

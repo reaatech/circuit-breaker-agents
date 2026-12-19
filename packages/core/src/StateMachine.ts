@@ -30,8 +30,9 @@ export class StateMachine {
 
   setHalfOpenExpectedCalls(circuitId: string, expectedCalls: number): void {
     const state = this.getOrCreate(circuitId);
-    if (state.state === 'HALF_OPEN') {
+    if (state.state === 'HALF_OPEN' && state.half_open_expected_calls !== expectedCalls) {
       state.half_open_expected_calls = expectedCalls;
+      state.version++;
     }
   }
 
@@ -118,6 +119,7 @@ export class StateMachine {
     const state = this.getOrCreate(circuitId);
     state.total_calls++;
     state.total_successes++;
+    state.version++;
 
     if (state.state === 'HALF_OPEN') {
       state.half_open_completed_calls++;
@@ -126,7 +128,7 @@ export class StateMachine {
       if (state.half_open_completed_calls >= state.half_open_expected_calls) {
         this.transitionToClosed(circuitId, state);
       }
-    } else {
+    } else if (state.state === 'CLOSED') {
       state.failure_count = 0;
       state.success_count++;
     }
@@ -138,6 +140,7 @@ export class StateMachine {
     state.total_failures++;
     state.failure_count++;
     state.last_failure_time = Date.now();
+    state.version++;
 
     if (state.state === 'HALF_OPEN') {
       state.half_open_completed_calls++;
@@ -156,24 +159,9 @@ export class StateMachine {
 
   forceState(circuitId: string, newState: CircuitState): void {
     const state = this.getOrCreate(circuitId);
-    state.state = newState;
-    state.last_state_change = Date.now();
-    state.version++;
-
-    if (newState === 'CLOSED') {
-      state.failure_count = 0;
-      state.success_count = 0;
-      state.half_open_expected_calls = 0;
-      state.half_open_completed_calls = 0;
-      state.half_open_in_flight_calls = 0;
-      state.backoff_multiplier = 1;
-    } else if (newState === 'HALF_OPEN') {
-      state.failure_count = 0;
-      state.success_count = 0;
-      state.half_open_expected_calls = 0;
-      state.half_open_completed_calls = 0;
-      state.half_open_in_flight_calls = 0;
-    }
+    if (newState === 'OPEN') this.transitionToOpen(circuitId, state);
+    else if (newState === 'CLOSED') this.transitionToClosed(circuitId, state);
+    else this.transitionToHalfOpen(circuitId, state);
   }
 
   evict(circuitId: string): void {
@@ -191,7 +179,16 @@ export class StateMachine {
   loadPersistedState(circuitId: string, persisted: CircuitBreakerState): void {
     const existing = this.states.get(circuitId);
     if (existing) {
-      if (persisted.version > existing.version) {
+      const pristine =
+        existing.state === 'CLOSED' &&
+        existing.version === 1 &&
+        existing.total_calls === 0 &&
+        existing.total_failures === 0 &&
+        existing.total_successes === 0;
+      if (
+        persisted.version > existing.version ||
+        (pristine && persisted.version === existing.version)
+      ) {
         this.states.set(circuitId, {
           ...persisted,
           total_calls: existing.total_calls,
@@ -249,6 +246,7 @@ export class StateMachine {
     state.last_state_change = Date.now();
     state.failure_count = 0;
     state.success_count = 0;
+    state.half_open_expected_calls = 0;
     state.half_open_completed_calls = 0;
     state.half_open_in_flight_calls = 0;
     state.version++;

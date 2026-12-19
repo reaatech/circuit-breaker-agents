@@ -9,26 +9,26 @@
 
 ## Project Context
 
-You are implementing persistence adapters for `circuit-breaker-agents`. The core circuit breaker is zero-dependency and knows nothing about persistence. Your adapters bridge the gap between in-memory state and durable storage (Firestore, DynamoDB, Redis).
+You are implementing persistence adapters for `circuit-breaker-agents`. The core circuit breaker has only Zod as a runtime dependency and knows nothing about persistence implementations. Your adapters bridge the gap between in-memory state and durable storage (Firestore, DynamoDB, Redis).
 
 **Critical constraint**: Persistence is async and best-effort. State transitions happen in memory immediately. Your adapters must never block the circuit breaker decision path.
 
 ## Files You Own
 
-| File | Purpose |
-|------|---------|
-| `packages/persistence/src/types/adapter.ts` | `PersistenceAdapter` interface |
-| `packages/persistence/src/adapters/*.ts` | All adapter implementations |
-| `packages/persistence/src/leader/*.ts` | Leader election + fencing tokens |
-| `packages/persistence/src/index.ts` | Public exports |
-| `packages/persistence/test/*.test.ts` | Integration tests |
+| File                                        | Purpose                          |
+| ------------------------------------------- | -------------------------------- |
+| `packages/persistence/src/types/adapter.ts` | `PersistenceAdapter` interface   |
+| `packages/persistence/src/adapters/*.ts`    | All adapter implementations      |
+| `packages/persistence/src/leader/*.ts`      | Leader election + fencing tokens |
+| `packages/persistence/src/index.ts`         | Public exports                   |
+| `packages/persistence/test/*.test.ts`       | Integration tests                |
 
 ## Files You Review
 
-| File | Review Focus |
-|------|-------------|
+| File                                  | Review Focus                                     |
+| ------------------------------------- | ------------------------------------------------ |
 | `packages/core/src/CircuitBreaker.ts` | How core calls persistence (async, non-blocking) |
-| `packages/core/src/types/circuit.ts` | State shape being persisted |
+| `packages/core/src/types/circuit.ts`  | State shape being persisted                      |
 
 ## Reference Implementations
 
@@ -57,18 +57,18 @@ interface PersistenceAdapter {
   connect(): Promise<void>;
   disconnect(): Promise<void>;
   isConnected(): boolean;
-  
+
   saveState(state: CircuitBreakerState): Promise<void>;
   loadState(circuitId: string): Promise<CircuitBreakerState | null>;
   deleteState(circuitId: string): Promise<void>;
-  
+
   saveBatch(states: CircuitBreakerState[]): Promise<void>;
   loadAll(): Promise<CircuitBreakerState[]>;
-  
+
   // Leader election (optional)
   tryAcquireLeadership(instanceId: string, leaseMs: number): Promise<LeadershipResult>;
   releaseLeadership(instanceId: string): Promise<void>;
-  
+
   healthCheck(): Promise<HealthStatus>;
 }
 ```
@@ -79,16 +79,16 @@ interface PersistenceAdapter {
 
 ```typescript
 interface LeaderElectionState {
-  leaderId: string;       // Instance ID
-  acquiredAt: number;     // Timestamp
+  leaderId: string; // Instance ID
+  acquiredAt: number; // Timestamp
   leaseExpiresAt: number; // Timestamp + lease duration
-  fencingToken: number;   // Atomic increment on each change
+  fencingToken: number; // Atomic increment on each change
 }
 
 // Acquire leadership
 await db.runTransaction(async (transaction) => {
   const doc = await transaction.get(leaderDocRef);
-  
+
   if (!doc.exists || doc.data().lease_expires_at.toMillis() < Date.now()) {
     const newToken = (doc.data()?.fencing_token ?? 0) + 1;
     transaction.set(leaderDocRef, {
@@ -98,7 +98,7 @@ await db.runTransaction(async (transaction) => {
     });
     return { isLeader: true, fencingToken: newToken };
   }
-  
+
   return { isLeader: false, fencingToken: doc.data().fencing_token };
 });
 ```
@@ -113,6 +113,7 @@ await db.runTransaction(async (transaction) => {
 ## Adapter-Specific Requirements
 
 ### Firestore Adapter
+
 - Use Firestore transactions for optimistic locking
 - Store `last_state_change` as Timestamp for comparison
 - Delete CLOSED circuits to prevent document bloat
@@ -120,12 +121,14 @@ await db.runTransaction(async (transaction) => {
 - Collection schema documented in ARCHITECTURE.md
 
 ### DynamoDB Adapter
+
 - Single-table design: `PK: CIRCUIT#{circuitId}`, `SK: STATE`
 - Conditional writes: `attribute_not_exists(version) OR version < :localVersion`
 - TTL attribute for auto-expiring CLOSED states
 - Use `UpdateItem` with `ADD` for fencing token increment
 
 ### Redis Adapter
+
 - Lua script for atomic compare-and-set
 - Optional pub/sub for real-time sync
 - Hash per circuit: `HMSET circuit:{id} ...`
@@ -159,11 +162,13 @@ async saveState(state: CircuitBreakerState): Promise<void> {
 ## Deliverables by Phase
 
 ### Phase 0
+
 - [ ] Read ask-gm persistence and leader election code
 - [ ] Read agent-mesh persistence code
 - [ ] Document adapter interface design
 
 ### Phase 2
+
 - [ ] `packages/persistence/src/types/adapter.ts`
 - [ ] `packages/persistence/src/adapters/InMemoryAdapter.ts`
 - [ ] `packages/persistence/src/adapters/FirestoreAdapter.ts`
@@ -175,4 +180,5 @@ async saveState(state: CircuitBreakerState): Promise<void> {
 - [ ] Integration tests for all adapters
 
 ### Phase 3
+
 - [ ] Review examples for adapter usage correctness

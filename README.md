@@ -2,8 +2,8 @@
 
 [![CI](https://github.com/reaatech/circuit-breaker-agents/actions/workflows/ci.yml/badge.svg)](https://github.com/reaatech/circuit-breaker-agents/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
-[![Node.js 18+](https://img.shields.io/badge/Node.js-18%2B-green.svg)](https://nodejs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-blue.svg)](https://www.typescriptlang.org/)
+[![Node.js 22.18+](https://img.shields.io/badge/Node.js-22.18%2B-green.svg)](https://nodejs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-7.x-blue.svg)](https://www.typescriptlang.org/)
 
 > A TypeScript circuit breaker library built for agent-to-tool and agent-to-agent communication patterns.
 
@@ -48,7 +48,7 @@ npm install @reaatech/circuit-breaker-agents
 yarn add @reaatech/circuit-breaker-agents
 ```
 
-`@reaatech/circuit-breaker-agents` is a meta-package that re-exports everything from the core and persistence packages. For a zero-dependency footprint, install just the core:
+`@reaatech/circuit-breaker-agents` is a meta-package that re-exports everything from the core and persistence packages. For a smaller footprint without the persistence adapters, install just the core:
 
 ```bash
 pnpm add @reaatech/circuit-breaker-core
@@ -73,7 +73,7 @@ const breaker = new CircuitBreaker({
   failureThreshold: 5,
   recoveryTimeoutMs: 30000,
   minConfidence: 0.7,
-  maxCostPerMinute: 0.50,
+  maxCostPerMinute: 0.5,
   recoveryStrategy: 'gradual',
 });
 
@@ -84,43 +84,40 @@ const result = await breaker.execute(
       confidence: computeConfidence(response),
       costUsd: estimateCost(response),
     }),
-  }
+  },
 );
 ```
 
 When a circuit is open, `execute()` throws `CircuitOpenError`. Provide a fallback to fail gracefully:
 
 ```typescript
-const result = await breaker.execute(
-  () => primaryModel.call(prompt),
-  {
-    fallback: () => cheaperModel.call(prompt),
-  }
-);
+const result = await breaker.execute(() => primaryModel.call(prompt), {
+  fallback: () => cheaperModel.call(prompt),
+});
 ```
 
 ## Features
 
-| Feature | Description |
-|---------|-------------|
-| **Per-tool isolation** | Independent circuit state per tool/agent ID, not just per hostname |
-| **Confidence-aware tripping** | Trip when average response confidence falls below a configurable threshold |
-| **Cost-aware tripping** | Trip when token cost or burn rate exceeds budget limits |
-| **Gradual recovery** | Exponential ramp-up in HALF_OPEN: 1, 2, 4, 8... test calls |
-| **Fallback routing** | Route to a fallback tool when the primary circuit is OPEN |
-| **Force route** | Bypass circuit checks for critical one-off calls |
-| **Leader-elected persistence** | Single-writer persistence prevents storage quota exhaustion |
-| **Fencing tokens** | Atomic versioning prevents split-brain during network partitions |
-| **Zero-dependency core** | Core package depends only on `zod`; all adapters are optional |
-| **Full TypeScript** | Strict mode, first-class types, Zod runtime validation on deserialization |
+| Feature                        | Description                                                                |
+| ------------------------------ | -------------------------------------------------------------------------- |
+| **Per-tool isolation**         | Independent circuit state per tool/agent ID, not just per hostname         |
+| **Confidence-aware tripping**  | Trip when average response confidence falls below a configurable threshold |
+| **Cost-aware tripping**        | Trip when token cost or burn rate exceeds budget limits                    |
+| **Gradual recovery**           | Exponential ramp-up in HALF_OPEN: 1, 2, 4, 8... test calls                 |
+| **Fallback routing**           | Route to a fallback tool when the primary circuit is OPEN                  |
+| **Force route**                | Bypass circuit checks for critical one-off calls                           |
+| **Leader-elected persistence** | Single-writer persistence prevents storage quota exhaustion                |
+| **Fencing tokens**             | Atomic versioning prevents split-brain during network partitions           |
+| **Minimal core runtime**       | Core package depends only on `zod`; all adapters are optional              |
+| **Full TypeScript**            | Strict mode, first-class types, Zod runtime validation on deserialization  |
 
 ## Packages
 
-| Package | Description | Runtime Deps |
-|---------|-------------|--------------|
-| `@reaatech/circuit-breaker-agents` | Meta-package — re-exports all of core + persistence | core, persistence |
-| `@reaatech/circuit-breaker-core` | Core circuit breaker, state machine, strategies, metrics, types | zod |
-| `@reaatech/circuit-breaker-persistence` | Firestore, DynamoDB, Redis, and in-memory adapters | core, peer deps optional |
+| Package                                 | Description                                                     | Runtime Deps             |
+| --------------------------------------- | --------------------------------------------------------------- | ------------------------ |
+| `@reaatech/circuit-breaker-agents`      | Meta-package — re-exports all of core + persistence             | core, persistence        |
+| `@reaatech/circuit-breaker-core`        | Core circuit breaker, state machine, strategies, metrics, types | zod                      |
+| `@reaatech/circuit-breaker-persistence` | Firestore, DynamoDB, Redis, and in-memory adapters              | core, peer deps optional |
 
 All three packages ship ESM and CJS bundles with TypeScript declarations.
 
@@ -128,17 +125,17 @@ All three packages ship ESM and CJS bundles with TypeScript declarations.
 
 ### Circuit Identity
 
-A circuit is uniquely identified by a `circuitId` string. The library does not enforce a naming convention, but the recommended pattern follows agent-to-tool relationships:
+A circuit is uniquely identified by a `circuitId` string. IDs are limited to 256 characters containing letters, numbers, `_`, `:`, `.`, or `-`; the recommended pattern follows agent-to-tool relationships:
 
 ```
 {agentId}:{toolId}
 ```
 
-| Granularity | Example `circuitId` | Use Case |
-|-------------|---------------------|----------|
-| Per-agent | `openai-gpt4` | One breaker per agent endpoint |
-| Per-tool | `openai-gpt4:web-search` | One breaker per tool within an agent |
-| Per-tool per-region | `openai-gpt4:web-search:us-east1` | Regional tool quality tracking |
+| Granularity         | Example `circuitId`               | Use Case                             |
+| ------------------- | --------------------------------- | ------------------------------------ |
+| Per-agent           | `openai-gpt4`                     | One breaker per agent endpoint       |
+| Per-tool            | `openai-gpt4:web-search`          | One breaker per tool within an agent |
+| Per-tool per-region | `openai-gpt4:web-search:us-east1` | Regional tool quality tracking       |
 
 When no `circuitId` is passed to `execute()`, the breaker's `name` option is used.
 
@@ -167,20 +164,20 @@ All transitions are evaluated lazily on each call to `getState()` or `execute()`
 
 Three built-in strategies evaluate whether a circuit should trip. They can be stacked (any one tripping opens the circuit).
 
-| Strategy | Trips when | Configuration |
-|----------|------------|---------------|
-| `ErrorThresholdStrategy` | Failure count exceeds threshold within a rolling window | `failureThreshold`, `failureWindowMs` |
-| `ConfidenceThresholdStrategy` | Average response confidence drops below minimum | `minConfidence`, `confidenceWindowMs` |
-| `CostThresholdStrategy` | Cost-per-minute exceeds budget or tokens-per-call too high | `maxCostPerMinute`, `maxTokensPerCall`, `costWindowMs` |
+| Strategy                      | Trips when                                                 | Configuration                                          |
+| ----------------------------- | ---------------------------------------------------------- | ------------------------------------------------------ |
+| `ErrorThresholdStrategy`      | Failure count exceeds threshold within a rolling window    | `failureThreshold`, `failureWindowMs`                  |
+| `ConfidenceThresholdStrategy` | Average response confidence drops below minimum            | `minConfidence`, `confidenceWindowMs`                  |
+| `CostThresholdStrategy`       | Cost-per-minute exceeds budget or tokens-per-call too high | `maxCostPerMinute`, `maxTokensPerCall`, `costWindowMs` |
 
 ### Recovery Strategies
 
 Two recovery modes control HALF_OPEN behavior:
 
-| Strategy | Behavior |
-|----------|----------|
+| Strategy              | Behavior                                                                                                                                                      |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Gradual** (default) | Exponential ramp-up: 1, 2, 4, 8, 16 test calls. Each failed HALF_OPEN cycle doubles the backoff multiplier (capped at `maxBackoffMultiplier` × base timeout). |
-| **Single** | All-or-nothing: one test call decides whether the circuit closes or re-opens. |
+| **Single**            | All-or-nothing: one test call decides whether the circuit closes or re-opens.                                                                                 |
 
 ## Usage
 
@@ -189,20 +186,17 @@ Two recovery modes control HALF_OPEN behavior:
 Report result metadata on every call to enable intelligent tripping:
 
 ```typescript
-await breaker.execute(
-  () => callTool(),
-  {
-    onSuccess: (result) => ({
-      confidence: result.score,
-      costUsd: result.price,
-      tokens: result.tokens,
-      latencyMs: result.duration,
-    }),
-    onFailure: (error) => ({
-      error: true,
-    }),
-  }
-);
+await breaker.execute(() => callTool(), {
+  onSuccess: (result) => ({
+    confidence: result.score,
+    costUsd: result.price,
+    tokens: result.tokens,
+    latencyMs: result.duration,
+  }),
+  onFailure: (error) => ({
+    error: true,
+  }),
+});
 ```
 
 ### Fallback Routing
@@ -210,12 +204,9 @@ await breaker.execute(
 Provide a fallback function that runs transparently when the circuit is OPEN:
 
 ```typescript
-const result = await breaker.execute(
-  () => primaryModel.call(prompt),
-  {
-    fallback: () => cheaperModel.call(prompt),
-  }
-);
+const result = await breaker.execute(() => primaryModel.call(prompt), {
+  fallback: () => cheaperModel.call(prompt),
+});
 // No exception thrown — the caller sees a normal result.
 ```
 
@@ -224,10 +215,7 @@ const result = await breaker.execute(
 Bypass circuit state checks for critical calls that must go through:
 
 ```typescript
-const result = await breaker.execute(
-  () => criticalOneOff(),
-  { forceRoute: true }
-);
+const result = await breaker.execute(() => criticalOneOff(), { forceRoute: true });
 ```
 
 ### Inspecting State &amp; Stats
@@ -249,9 +237,9 @@ const stats = breaker.getStats('openai-gpt4');
 ### Manual Control
 
 ```typescript
-breaker.reset('openai-gpt4');       // Reset to CLOSED, clear all counters
-breaker.forceState('openai-gpt4', 'HALF_OPEN');  // Force into a specific state
-breaker.evict('openai-gpt4');       // Remove circuit from registry + persistence
+breaker.reset('openai-gpt4'); // Reset to CLOSED, clear all counters
+breaker.forceState('openai-gpt4', 'HALF_OPEN'); // Force into a specific state
+breaker.evict('openai-gpt4'); // Remove in-memory state, strategy history, and metrics
 ```
 
 ## Persistence
@@ -266,10 +254,7 @@ import { Firestore } from '@google-cloud/firestore';
 
 const breaker = new CircuitBreaker({
   name: 'openai-gpt4',
-  persistence: new FirestoreAdapter(
-    new Firestore({ projectId: 'my-project' }),
-    'circuit_breakers'
-  ),
+  persistence: new FirestoreAdapter(new Firestore({ projectId: 'my-project' }), 'circuit_breakers'),
 });
 ```
 
@@ -281,7 +266,7 @@ import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 
 const adapter = new DynamoDBAdapter(
   new DynamoDBClient({ region: 'us-east-1' }),
-  'circuit_breakers'
+  'circuit_breakers',
 );
 await adapter.connect();
 ```
@@ -294,7 +279,7 @@ import Redis from 'ioredis';
 
 const adapter = new RedisAdapter(
   new Redis({ host: 'localhost', port: 6379 }),
-  'cb:'  // key prefix
+  'cb', // key prefix
 );
 ```
 
@@ -363,7 +348,7 @@ const breaker = new CircuitBreaker({
 // After executions...
 metrics.getRequestCounts('openai-gpt4');
 metrics.getDurations('openai-gpt4');
-metrics.getStateChanges('openai-gpt4');
+metrics.getStateChanges();
 metrics.getConfidenceReadings('openai-gpt4');
 metrics.getCostReadings('openai-gpt4');
 ```
@@ -389,12 +374,13 @@ pnpm install           # Install dependencies
 pnpm build             # Build all packages (turbo)
 pnpm test              # Run tests
 pnpm test:coverage     # Run tests with coverage
-pnpm lint              # ESLint
-pnpm type-check        # TypeScript strict mode check
-pnpm check             # All checks: lint + type-check + test
+pnpm lint              # Biome lint and correctness checks
+pnpm typecheck         # TypeScript strict mode check
+pnpm check             # All checks: lint + typecheck + test
+pnpm smoke:packed      # Install and exercise packed ESM/CJS/type entry points
 ```
 
-Requires **Node.js 18+** and **pnpm 8+**.
+Requires **Node.js 22.18+** and **pnpm 12.30+**.
 
 ## Contributing
 

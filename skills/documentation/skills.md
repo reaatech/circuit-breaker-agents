@@ -13,27 +13,28 @@ You are documenting `circuit-breaker-agents`, a circuit breaker library for agen
 
 ## Files You Own
 
-| File | Purpose |
-|------|---------|
-| `README.md` | Project overview, quick start |
-| `docs/guides/*.md` | User guides |
-| `docs/api/` | Typedoc-generated API reference |
-| `packages/examples/*/` | Working example applications |
-| `CHANGELOG.md` | Release notes |
+| File                   | Purpose                         |
+| ---------------------- | ------------------------------- |
+| `README.md`            | Project overview, quick start   |
+| `docs/guides/*.md`     | User guides                     |
+| `docs/api/`            | Typedoc-generated API reference |
+| `packages/examples/*/` | Working example applications    |
+| `CHANGELOG.md`         | Release notes                   |
 
 ## Files You Review
 
-| File | Review Focus |
-|------|-------------|
-| `ARCHITECTURE.md` | Clarity, completeness |
-| `packages/core/src/*.ts` | JSDoc comments on public APIs |
-| `packages/core/src/index.ts` | Export completeness |
+| File                         | Review Focus                  |
+| ---------------------------- | ----------------------------- |
+| `ARCHITECTURE.md`            | Clarity, completeness         |
+| `packages/core/src/*.ts`     | JSDoc comments on public APIs |
+| `packages/core/src/index.ts` | Export completeness           |
 
 ## Documentation Requirements
 
 ### README.md
 
 Must include:
+
 - One-sentence description
 - Problem statement (why existing libraries don't work for agents)
 - Local setup instructions (`git clone`, `pnpm install`, `pnpm build`)
@@ -45,7 +46,7 @@ Must include:
 
 Every public export must have JSDoc:
 
-```typescript
+````typescript
 /**
  * Executes an operation through the circuit breaker.
  *
@@ -72,16 +73,16 @@ Every public export must have JSDoc:
  * ```
  */
 async execute<T>(operation: () => Promise<T>, context?: ExecutionContext): Promise<T>;
-```
+````
 
 ### Guides
 
-| Guide | Contents |
-|-------|----------|
-| `configuration.md` | All options with defaults and examples |
-| `persistence.md` | Adapter setup, leader election, troubleshooting |
-| `metrics.md` | Built-in metrics, custom metrics, event handling |
-| `migration.md` | Migrating from opossum, cockatiel, ask-gm, agent-mesh |
+| Guide              | Contents                                              |
+| ------------------ | ----------------------------------------------------- |
+| `configuration.md` | All options with defaults and examples                |
+| `persistence.md`   | Adapter setup, leader election, troubleshooting       |
+| `metrics.md`       | Built-in metrics, custom metrics, event handling      |
+| `migration.md`     | Migrating from opossum, cockatiel, ask-gm, agent-mesh |
 
 ### Examples
 
@@ -138,6 +139,7 @@ const breaker = new CircuitBreaker({
 ### From ask-gm / agent-mesh
 
 These are internal implementations. Migration involves:
+
 1. Replace functional API with `breaker.execute()`
 2. Move persistence config to adapter
 3. Replace manual `recordSuccess`/`recordFailure` with automatic tracking
@@ -145,21 +147,26 @@ These are internal implementations. Migration involves:
 ## Deliverables by Phase
 
 ### Phase 0
+
 - [ ] README.md (quick start with local setup)
 
 ### Phase 1
+
 - [ ] JSDoc comments on all public APIs
 - [ ] `docs/guides/configuration.md`
 
 ### Phase 2
+
 - [ ] `docs/guides/persistence.md`
 
 ### Phase 3
+
 - [ ] `docs/guides/metrics.md`
 - [ ] `docs/guides/migration.md`
 - [ ] All examples working and documented
 - [ ] Typedoc generation configured
 
 ### Phase 4
+
 - [ ] CHANGELOG.md
 - [ ] Release notes

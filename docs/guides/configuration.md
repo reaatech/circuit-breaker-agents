@@ -8,17 +8,17 @@ All options are passed to the `CircuitBreaker` constructor.
 import { CircuitBreaker } from '@reaatech/circuit-breaker-agents';
 
 const breaker = new CircuitBreaker({
-  name: 'my-agent',              // required — default circuit ID
-  failureThreshold: 5,           // trip after 5 failures (default: 5)
-  failureWindowMs: 60000,        // count failures within this window (default: 60000)
-  recoveryTimeoutMs: 30000,      // wait before HALF_OPEN (default: 30000)
-  halfOpenTimeoutMs: 60000,      // max time in HALF_OPEN (default: 60000)
-  maxBackoffMultiplier: 8,       // max backoff for recovery (default: 8)
-  recoveryStrategy: 'gradual',   // 'gradual' | 'single' (default: 'gradual')
-  requestTimeoutMs: 30000,       // per-request timeout (default: 30000)
-  metricsEnabled: true,          // enable DefaultMetricsCollector (default: true)
+  name: 'my-agent', // required — default circuit ID
+  failureThreshold: 5, // trip after 5 failures (default: 5)
+  failureWindowMs: 60000, // count failures within this window (default: 60000)
+  recoveryTimeoutMs: 30000, // wait before HALF_OPEN (default: 30000)
+  halfOpenTimeoutMs: 60000, // max time in HALF_OPEN (default: 60000)
+  maxBackoffMultiplier: 8, // max backoff for recovery (default: 8)
+  recoveryStrategy: 'gradual', // 'gradual' | 'single' (default: 'gradual')
+  requestTimeoutMs: 30000, // per-request timeout (default: 30000)
+  metricsEnabled: true, // enable DefaultMetricsCollector (default: true)
   metricsCollector: myCollector, // custom collector (optional)
-  persistence: myAdapter,        // persistence adapter (optional)
+  persistence: myAdapter, // persistence adapter (optional)
 });
 ```
 
@@ -40,8 +40,8 @@ If `circuitId` is omitted, `options.name` is used.
 ```typescript
 const breaker = new CircuitBreaker({
   name: 'llm-calls',
-  minConfidence: 0.7,         // trip when avg confidence < 70%
-  confidenceWindowMs: 60000,  // rolling window (default: 60000)
+  minConfidence: 0.7, // trip when avg confidence < 70%
+  confidenceWindowMs: 60000, // rolling window (default: 60000)
 });
 
 await breaker.execute(() => llm.call(prompt), {
@@ -56,8 +56,8 @@ await breaker.execute(() => llm.call(prompt), {
 ```typescript
 const breaker = new CircuitBreaker({
   name: 'expensive-llm',
-  maxCostPerMinute: 0.50,   // trip when cost > $0.50/min
-  maxTokensPerCall: 8000,   // trip on single call > 8k tokens
+  maxCostPerMinute: 0.5, // trip when cost > $0.50/min
+  maxTokensPerCall: 8000, // trip on single call > 8k tokens
 });
 
 await breaker.execute(() => llm.call(prompt), {
@@ -70,14 +70,14 @@ await breaker.execute(() => llm.call(prompt), {
 
 ## ExecutionContext
 
-| Option | Type | Description |
-|--------|------|-------------|
-| `circuitId` | `string` | Override circuit ID for this call |
-| `onSuccess` | `(result: unknown) => ResultMetadata` | Extract metadata from success |
-| `onFailure` | `(error: unknown) => ResultMetadata` | Extract metadata from failure |
-| `timeoutMs` | `number` | Override request timeout |
-| `fallback` | `() => Promise<unknown>` | Fallback when circuit is OPEN |
-| `forceRoute` | `boolean` | Bypass circuit checks entirely |
+| Option       | Type                                  | Description                       |
+| ------------ | ------------------------------------- | --------------------------------- |
+| `circuitId`  | `string`                              | Override circuit ID for this call |
+| `onSuccess`  | `(result: unknown) => ResultMetadata` | Extract metadata from success     |
+| `onFailure`  | `(error: unknown) => ResultMetadata`  | Extract metadata from failure     |
+| `timeoutMs`  | `number`                              | Override request timeout          |
+| `fallback`   | `() => Promise<unknown>`              | Fallback when circuit is OPEN     |
+| `forceRoute` | `boolean`                             | Bypass circuit checks entirely    |
 
 ## Recovery Strategies
 

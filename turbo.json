@@ -1,6 +1,7 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "globalDependencies": ["**/.env.*local"],
+  "globalPassThroughEnv": ["RUNNER_TEMP", "TEST_REDIS_URL"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
@@ -10,10 +11,15 @@
       "dependsOn": ["build"]
     },
     "test:coverage": {
-      "dependsOn": ["build"]
+      "dependsOn": ["build"],
+      "outputs": ["coverage/**"]
     },
     "lint": {},
+    "typecheck": {},
     "type-check": {},
+    "clean": {
+      "cache": false
+    },
     "dev": {
       "cache": false,
       "persistent": true

@@ -4,13 +4,13 @@
 
 Standard circuit breaker libraries key by **hostname**. This library keys by **circuit ID** (agent or tool name).
 
-| Feature | opossum | circuit-breaker-agents |
-|---------|---------|------------------------|
-| Key | Hostname / URL | `circuitId` (agent or tool) |
-| Confidence tripping | Not supported | Built-in |
-| Cost tripping | Not supported | Built-in |
-| Gradual recovery | Not supported | Exponential ramp-up |
-| Persistence | Optional plugins | First-class adapters |
+| Feature             | opossum          | circuit-breaker-agents      |
+| ------------------- | ---------------- | --------------------------- |
+| Key                 | Hostname / URL   | `circuitId` (agent or tool) |
+| Confidence tripping | Not supported    | Built-in                    |
+| Cost tripping       | Not supported    | Built-in                    |
+| Gradual recovery    | Not supported    | Exponential ramp-up         |
+| Persistence         | Optional plugins | First-class adapters        |
 
 ### Before (opossum)
 
@@ -63,6 +63,7 @@ const result = await breaker.execute(() => callAgent());
 ```
 
 Key differences:
+
 - **Auto-transition**: `getState()` handles OPEN→HALF_OPEN lazily; no manual timer management
 - **Completed-call tracking**: HALF_OPEN tracks completed calls, not started calls
 - **Fencing tokens**: Leader election uses atomic increments, not in-memory counters

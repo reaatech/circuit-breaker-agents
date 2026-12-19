@@ -1,43 +1,51 @@
 import type { CircuitBreakerStats, ResultMetadata } from '../types/circuit.js';
 import type { TripStrategy } from './TripStrategy.js';
 
+type Failure = { time: number };
+
 export class ErrorThresholdStrategy implements TripStrategy {
   readonly name = 'errorThreshold';
+  private readonly failures = new Map<string, Failure[]>();
 
   constructor(
-    threshold: number,
+    private readonly threshold: number,
     private readonly windowMs: number = 60000,
-    private readonly failures: Array<{ time: number }> = [],
+    failures: Failure[] = [],
   ) {
-    if (typeof threshold !== 'number' || Number.isNaN(threshold)) {
-      throw new TypeError(
-        `ErrorThresholdStrategy: threshold must be a number, got ${typeof threshold}. The constructor expects positional arguments: new ErrorThresholdStrategy(threshold, windowMs). Did you pass an options object instead?`,
-      );
+    if (!Number.isInteger(threshold) || threshold < 1) {
+      throw new RangeError('ErrorThresholdStrategy: threshold must be a positive integer.');
     }
-    this.threshold = threshold;
-  }
-
-  private readonly threshold: number;
-
-  shouldTrip(): boolean {
-    this.pruneOldFailures();
-    return this.failures.length >= this.threshold;
-  }
-
-  recordResult(_state: CircuitBreakerStats, metadata: ResultMetadata): void {
-    if (metadata.error === true) {
-      this.failures.push({ time: Date.now() });
+    if (!Number.isFinite(windowMs) || windowMs <= 0) {
+      throw new RangeError('ErrorThresholdStrategy: windowMs must be greater than zero.');
     }
+    this.failures.set('', failures);
   }
 
-  reset(): void {
-    this.failures.length = 0;
+  shouldTrip(circuitId = ''): boolean {
+    const failures = this.pruneOldFailures(circuitId);
+    return failures.length >= this.threshold;
   }
 
-  private pruneOldFailures(): void {
+  recordResult(state: CircuitBreakerStats, metadata: ResultMetadata): void {
+    if (metadata.error !== true) return;
+    const circuitId = state.circuit_id ?? '';
+    const failures = this.failures.get(circuitId) ?? [];
+    failures.push({ time: Date.now() });
+    this.failures.set(circuitId, failures);
+  }
+
+  reset(circuitId?: string): void {
+    if (circuitId === undefined) this.failures.clear();
+    else this.failures.delete(circuitId);
+  }
+
+  private pruneOldFailures(circuitId: string): Failure[] {
+    const failures = this.failures.get(circuitId) ?? [];
     const cutoff = Date.now() - this.windowMs;
-    while (this.failures.length > 0 && this.failures[0].time < cutoff) {
-      this.failures.shift();
-    }
+    let firstCurrent = 0;
+    while (firstCurrent < failures.length && failures[firstCurrent].time < cutoff) firstCurrent++;
+    if (firstCurrent > 0) failures.splice(0, firstCurrent);
+    if (failures.length === 0) this.failures.delete(circuitId);
+    return failures;
   }
 }

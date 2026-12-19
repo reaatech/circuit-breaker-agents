@@ -13,21 +13,21 @@ You are reviewing `circuit-breaker-agents` for security vulnerabilities. This li
 
 ## Files You Own
 
-| File | Purpose |
-|------|---------|
+| File                                  | Purpose                       |
+| ------------------------------------- | ----------------------------- |
 | Security review reports (PR comments) |
-| `docs/guides/security.md` | Security best practices guide |
+| `docs/guides/security.md`             | Security best practices guide |
 
 ## Files You Review
 
-| File | Review Focus |
-|------|-------------|
-| `packages/core/src/CircuitBreaker.ts` | Input validation, injection risks |
-| `packages/core/src/types/*.ts` | Type safety, `any` usage |
+| File                                     | Review Focus                         |
+| ---------------------------------------- | ------------------------------------ |
+| `packages/core/src/CircuitBreaker.ts`    | Input validation, injection risks    |
+| `packages/core/src/types/*.ts`           | Type safety, `any` usage             |
 | `packages/persistence/src/adapters/*.ts` | Credential handling, injection risks |
-| `packages/persistence/src/leader/*.ts` | Race conditions, token validation |
-| `.github/workflows/*.yml` | Secret handling, supply chain |
-| `package.json` | Dependency vulnerabilities |
+| `packages/persistence/src/leader/*.ts`   | Race conditions, token validation    |
+| `.github/workflows/*.yml`                | Secret handling, supply chain        |
+| `package.json`                           | Dependency vulnerabilities           |
 
 ## Security Requirements
 
@@ -76,30 +76,33 @@ jobs:
 ### Secrets
 
 - Service account keys — passed via constructor, not hardcoded
-- No NPM_TOKEN or deployment secrets (this is an internal library)
+- Releases use GitHub OIDC trusted publishing; remove legacy npm tokens after OIDC verification
 
 ## Threat Model
 
-| Threat | Mitigation |
-|--------|------------|
-| Malicious circuit ID injection | Regex validation, length limits |
+| Threat                          | Mitigation                         |
+| ------------------------------- | ---------------------------------- |
+| Malicious circuit ID injection  | Regex validation, length limits    |
 | State pollution via persistence | Zod validation, optimistic locking |
-| Firestore quota exhaustion | Leader election, rate limiting |
-| Split-brain leader election | Fencing tokens, lease expiry |
-| Dependency vulnerability | Automated scanning, Dependabot |
+| Firestore quota exhaustion      | Leader election, rate limiting     |
+| Split-brain leader election     | Fencing tokens, lease expiry       |
+| Dependency vulnerability        | Automated scanning, Dependabot     |
 
 ## Deliverables by Phase
 
 ### Phase 0
+
 - [ ] Security review of project scaffolding
 - [ ] Configure Dependabot
 - [ ] Configure CodeQL
 
 ### Phase 1-2
+
 - [ ] Security review of core and persistence code
 - [ ] Input validation verification
 - [ ] Dependency audit
 
 ### Phase 4
+
 - [ ] Final security audit
 - [ ] `docs/guides/security.md`

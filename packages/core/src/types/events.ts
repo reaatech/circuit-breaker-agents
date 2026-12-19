@@ -1,10 +1,5 @@
 export type CircuitEventType =
-  | 'stateChange'
-  | 'success'
-  | 'failure'
-  | 'timeout'
-  | 'persistenceError'
-  | 'callbackError';
+  'stateChange' | 'success' | 'failure' | 'timeout' | 'persistenceError' | 'callbackError';
 
 export interface CircuitEvent {
   type: CircuitEventType;

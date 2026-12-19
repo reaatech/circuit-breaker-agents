@@ -129,12 +129,13 @@ describe('DynamoDBAdapter', () => {
     expect(result.isLeader).toBe(false);
   });
 
-  it('should release leadership', async () => {
+  it('should release leadership without resetting the fencing token', async () => {
     await adapter.tryAcquireLeadership?.('instance-1', 5000);
     await adapter.releaseLeadership?.('instance-1');
 
     const result = await adapter.tryAcquireLeadership?.('instance-2', 5000);
     expect(result.isLeader).toBe(true);
+    expect(result.fencingToken).toBe(2);
   });
 
   it('should return healthy from healthCheck', async () => {
@@ -173,7 +174,7 @@ describe('DynamoDBAdapter', () => {
     expect(all).toEqual([]);
   });
 
-  it('should handle tryAcquireLeadership error gracefully', async () => {
+  it('should surface tryAcquireLeadership service errors', async () => {
     const failingClient = createMockDynamoDBClient();
     failingClient.send = vi.fn(async (command: { constructor: { name: string } }) => {
       if (command.constructor.name === 'GetItemCommand') {
@@ -182,9 +183,9 @@ describe('DynamoDBAdapter', () => {
       return {};
     });
     const failingAdapter = new DynamoDBAdapter(failingClient);
-    const result = await failingAdapter.tryAcquireLeadership?.('instance-1', 5000);
-    expect(result.isLeader).toBe(false);
-    expect(result.fencingToken).toBe(0);
+    await expect(failingAdapter.tryAcquireLeadership?.('instance-1', 5000)).rejects.toThrow(
+      'dynamodb error',
+    );
   });
 
   it('should filter invalid data in loadAll', async () => {
@@ -219,5 +220,83 @@ describe('DynamoDBAdapter', () => {
     const all = await rawAdapter.loadAll();
     expect(all).toHaveLength(1);
     expect(all[0].circuit_id).toBe('valid');
+  });
+});
+
+describe('DynamoDB pagination regressions', () => {
+  it('loads every scan page', async () => {
+    const page = (id: string) => ({
+      PK: { S: `CIRCUIT#${id}` },
+      SK: { S: 'STATE' },
+      circuit_id: { S: id },
+      state: { S: 'CLOSED' },
+      last_state_change: { N: '1' },
+      version: { N: '1' },
+    });
+    const nextKey = { PK: { S: 'CIRCUIT#a' }, SK: { S: 'STATE' } };
+    const send = vi.fn(async (command: { constructor: { name: string } }) => {
+      if (command.constructor.name !== 'ScanCommand') return {};
+      return send.mock.calls.length === 1
+        ? { Items: [page('a')], LastEvaluatedKey: nextKey }
+        : { Items: [page('b')] };
+    });
+    const adapter = new DynamoDBAdapter({ send, destroy: vi.fn() } as unknown as DynamoDBClient);
+    const states = await adapter.loadAll();
+    expect(states.map((state) => state.circuit_id)).toEqual(['a', 'b']);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[1][0]).toMatchObject({ input: { ExclusiveStartKey: nextKey } });
+  });
+});
+
+describe('DynamoDB adapter edge cases', () => {
+  it('validates constructor and leadership inputs', async () => {
+    const client = createMockDynamoDBClient();
+    expect(() => new DynamoDBAdapter(client, '')).toThrow(TypeError);
+    expect(() => new DynamoDBAdapter(client, 'table', 0)).toThrow(RangeError);
+    const adapter = new DynamoDBAdapter(client);
+    await expect(adapter.tryAcquireLeadership('', 1000)).rejects.toThrow(TypeError);
+    await expect(adapter.tryAcquireLeadership('instance', 0)).rejects.toThrow(RangeError);
+  });
+
+  it('renews a lease and allows takeover after expiry', async () => {
+    vi.useFakeTimers();
+    try {
+      const adapter = new DynamoDBAdapter(createMockDynamoDBClient());
+      const first = await adapter.tryAcquireLeadership('instance-1', 1000);
+      const renewed = await adapter.tryAcquireLeadership('instance-1', 1000);
+      expect(renewed.fencingToken).toBe(first.fencingToken + 1);
+      vi.advanceTimersByTime(1001);
+      const takenOver = await adapter.tryAcquireLeadership('instance-2', 1000);
+      expect(takenOver.isLeader).toBe(true);
+      expect(takenOver.fencingToken).toBe(renewed.fencingToken + 1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('handles missing and foreign leaders during release', async () => {
+    const adapter = new DynamoDBAdapter(createMockDynamoDBClient());
+    await adapter.releaseLeadership('missing');
+    await adapter.tryAcquireLeadership('instance-1', 1000);
+    await adapter.releaseLeadership('instance-2');
+    const renewed = await adapter.tryAcquireLeadership('instance-1', 1000);
+    expect(renewed.isLeader).toBe(true);
+  });
+
+  it('surfaces release service failures', async () => {
+    const client = createMockDynamoDBClient();
+    client.send = vi.fn(async () => {
+      throw new Error('service unavailable');
+    });
+    const adapter = new DynamoDBAdapter(client);
+    await expect(adapter.releaseLeadership('instance-1')).rejects.toThrow('service unavailable');
+  });
+
+  it('destroys the client on disconnect', async () => {
+    const client = createMockDynamoDBClient();
+    const adapter = new DynamoDBAdapter(client);
+    await adapter.disconnect();
+    expect(adapter.isConnected()).toBe(false);
+    expect(client.destroy).toHaveBeenCalledOnce();
   });
 });

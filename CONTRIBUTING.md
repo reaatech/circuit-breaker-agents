@@ -22,12 +22,14 @@ We pledge to make participation a harassment-free experience for everyone, regar
 ### Our Standards
 
 **Positive behavior**:
+
 - Demonstrating empathy and kindness
 - Being respectful of differing opinions
 - Accepting constructive feedback
 - Focusing on what's best for the community
 
 **Unacceptable behavior**:
+
 - Sexualized language or imagery
 - Trolling, insulting, or derogatory comments
 - Harassment (public or private)
@@ -37,8 +39,8 @@ We pledge to make participation a harassment-free experience for everyone, regar
 
 ### Prerequisites
 
-- **Node.js**: v18.x or higher
-- **pnpm**: v8.x or higher
+- **Node.js**: v22.18 or higher
+- **pnpm**: v12.30 or higher
 - **Git**: Latest stable version
 
 ### Installation
@@ -96,6 +98,7 @@ pnpm check
 ### Reporting Bugs
 
 Before creating bug reports, check existing issues. Include:
+
 - Clear, descriptive title
 - Steps to reproduce
 - Expected vs actual behavior
@@ -135,6 +138,7 @@ git push origin feature/your-feature-name
 ### PR Checklist
 
 Before submitting:
+
 - [ ] Code follows coding standards
 - [ ] All tests pass (`pnpm test`)
 - [ ] New tests added for new functionality
@@ -172,7 +176,7 @@ Before submitting:
 - Group related code together
 - Single responsibility per file
 - Descriptive file names
-- Organize imports (Prettier auto-formats)
+- Organize imports (Biome auto-formats)
 
 ### Commit Messages
 
@@ -187,6 +191,7 @@ footer
 ```
 
 **Types**:
+
 - `feat`: New feature
 - `fix`: Bug fix
 - `docs`: Documentation changes
@@ -197,6 +202,7 @@ footer
 - `chore`: Maintenance tasks
 
 **Examples**:
+
 ```bash
 feat(core): add gradual recovery strategy
 
@@ -248,24 +254,24 @@ describe('CircuitBreaker', () => {
       // Arrange
       const breaker = new CircuitBreaker({ name: 'test' });
       const operation = vi.fn().mockResolvedValue('result');
-      
+
       // Act
       const result = await breaker.execute(operation);
-      
+
       // Assert
       expect(result).toBe('result');
       expect(operation).toHaveBeenCalledTimes(1);
     });
-    
+
     it('should throw CircuitOpenError when circuit is OPEN', async () => {
       // Arrange
       const breaker = new CircuitBreaker({ name: 'test' });
       breaker.forceState('OPEN');
-      
+
       // Act & Assert
-      await expect(breaker.execute(() => Promise.resolve()))
-        .rejects
-        .toThrow('Circuit breaker is OPEN');
+      await expect(breaker.execute(() => Promise.resolve())).rejects.toThrow(
+        'Circuit breaker is OPEN',
+      );
     });
   });
 });

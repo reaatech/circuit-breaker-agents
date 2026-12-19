@@ -13,20 +13,20 @@ You are responsible for ensuring `circuit-breaker-agents` is thoroughly tested b
 
 ## Files You Own
 
-| File | Purpose |
-|------|---------|
-| `packages/core/test/*.test.ts` | Core unit tests |
-| `packages/persistence/test/*.test.ts` | Persistence integration tests |
-| `packages/core/test/fixtures/*.ts` | Test fixtures and factories |
-| `packages/persistence/test/fixtures/*.ts` | Test fixtures and factories |
+| File                                      | Purpose                       |
+| ----------------------------------------- | ----------------------------- |
+| `packages/core/test/*.test.ts`            | Core unit tests               |
+| `packages/persistence/test/*.test.ts`     | Persistence integration tests |
+| `packages/core/test/fixtures/*.ts`        | Test fixtures and factories   |
+| `packages/persistence/test/fixtures/*.ts` | Test fixtures and factories   |
 
 ## Files You Review
 
-| File | Review Focus |
-|------|-------------|
-| `packages/core/src/*.ts` | Testability, edge cases |
+| File                            | Review Focus                  |
+| ------------------------------- | ----------------------------- |
+| `packages/core/src/*.ts`        | Testability, edge cases       |
 | `packages/persistence/src/*.ts` | Error handling, failure modes |
-| `packages/*/src/index.ts` | Public API completeness |
+| `packages/*/src/index.ts`       | Public API completeness       |
 
 ## Testing Philosophy
 
@@ -41,6 +41,7 @@ This library has three correctness properties that must be invariant:
 ### Unit Tests (packages/core/test/)
 
 #### StateMachine.test.ts
+
 ```typescript
 describe('StateMachine', () => {
   describe('transitions', () => {
@@ -55,13 +56,13 @@ describe('StateMachine', () => {
     it('manual reset -> CLOSED');
     it('forceState -> any state');
   });
-  
+
   describe('exponential backoff', () => {
     it('doubles multiplier each OPEN->HALF_OPEN->OPEN cycle');
     it('caps at maxBackoffMultiplier');
     it('resets to 1 on transition to CLOSED');
   });
-  
+
   describe('lazy transitions', () => {
     it('getState() transitions OPEN->HALF_OPEN when timeout elapsed');
     it('getState() does not transition before timeout');
@@ -71,6 +72,7 @@ describe('StateMachine', () => {
 ```
 
 #### CircuitBreaker.test.ts
+
 ```typescript
 describe('CircuitBreaker', () => {
   describe('execute', () => {
@@ -84,14 +86,14 @@ describe('CircuitBreaker', () => {
     it('records confidence from metadata');
     it('records cost from metadata');
   });
-  
+
   describe('trip strategies', () => {
     it('trips on error threshold');
     it('trips on low confidence');
     it('trips on high cost');
     it('composite strategy trips if any strategy trips');
   });
-  
+
   describe('events', () => {
     it('emits stateChange event');
     it('emits success event');
@@ -158,11 +160,11 @@ afterEach(() => {
 it('transitions after timeout', () => {
   const breaker = new CircuitBreaker({ recoveryTimeoutMs: 30000 });
   breaker.forceState('OPEN');
-  
+
   expect(breaker.getState()).toBe('OPEN');
-  
+
   vi.advanceTimersByTime(30000);
-  
+
   expect(breaker.getState()).toBe('HALF_OPEN');
 });
 ```
@@ -171,7 +173,9 @@ it('transitions after timeout', () => {
 
 ```typescript
 // packages/core/test/fixtures/circuit.ts
-export function createCircuitState(overrides: Partial<CircuitBreakerState> = {}): CircuitBreakerState {
+export function createCircuitState(
+  overrides: Partial<CircuitBreakerState> = {},
+): CircuitBreakerState {
   return {
     circuit_id: 'test-circuit',
     state: 'CLOSED',
@@ -198,33 +202,37 @@ export function openState(circuitId: string): CircuitBreakerState {
 
 ### Coverage Requirements
 
-| Metric | Target |
-|--------|--------|
-| Line coverage (core) | >90% |
-| Branch coverage (core) | >85% |
-| Function coverage (core) | >95% |
-| Line coverage (adapters) | >80% |
+| Metric                   | Target |
+| ------------------------ | ------ |
+| Line coverage (core)     | >90%   |
+| Branch coverage (core)   | >85%   |
+| Function coverage (core) | >95%   |
+| Line coverage (adapters) | >80%   |
 
 ## Deliverables by Phase
 
 ### Phase 0
+
 - [ ] Review reference implementation tests (ask-gm, agent-mesh)
 - [ ] Set up Vitest configuration
 - [ ] Create test directory structure
 - [ ] Create test utilities and factories
 
 ### Phase 1
+
 - [ ] `packages/core/test/StateMachine.test.ts`
 - [ ] `packages/core/test/CircuitBreaker.test.ts`
 - [ ] `packages/core/test/strategies/*.test.ts`
 - [ ] `packages/core/test/CircuitBreakerError.test.ts`
 
 ### Phase 2
+
 - [ ] `packages/persistence/test/adapters/*.test.ts`
 - [ ] `packages/persistence/test/leader/*.test.ts`
 - [ ] Chaos tests
 
 ### Phase 3
+
 - [ ] End-to-end examples tested
 - [ ] Performance benchmarks
 - [ ] Coverage report review

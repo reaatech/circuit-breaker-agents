@@ -1,7 +1,6 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "baseUrl": ".",
     "paths": {
       "@reaatech/circuit-breaker-core": ["./packages/core/src/index.ts"],
       "@reaatech/circuit-breaker-persistence": ["./packages/persistence/src/index.ts"],
