@@ -1,5 +1,18 @@
 # @reaatech/circuit-breaker-persistence
 
+## 0.2.0
+
+### Minor Changes
+
+- [#87](https://github.com/reaatech/circuit-breaker-agents/pull/87) [`0055962`](https://github.com/reaatech/circuit-breaker-agents/commit/00559623971270e05b12ce2f5852bf97e56d7df3) Thanks [@reaatech](https://github.com/reaatech)! - Modernize the runtime, dependencies, CI, and tokenless release pipeline.
+
+  Fix circuit-isolation, reset, timeout, gradual-recovery, and persistence-versioning behavior. Validate circuit IDs and configuration, preserve monotonic leader fencing tokens, repair Redis state writes, paginate DynamoDB scans, prevent stale in-memory state exposure, and export DynamoDB from the root package. Add packed ESM/CJS/type verification and require Node.js 22.18 or newer.
+
+### Patch Changes
+
+- Updated dependencies [[`0055962`](https://github.com/reaatech/circuit-breaker-agents/commit/00559623971270e05b12ce2f5852bf97e56d7df3)]:
+  - @reaatech/circuit-breaker-core@0.2.0
+
 ## 0.1.1
 
 ### Patch Changes
