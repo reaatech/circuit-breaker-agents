@@ -18,7 +18,7 @@
     "start": "tsx src/index.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-dynamodb": "^3.1194.0",
+    "@aws-sdk/client-dynamodb": "^3.1197.0",
     "@aws-sdk/util-dynamodb": "^3.996.11",
     "@reaatech/circuit-breaker-agents": "workspace:*"
   },

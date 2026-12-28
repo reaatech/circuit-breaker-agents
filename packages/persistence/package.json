@@ -69,7 +69,7 @@
     }
   },
   "devDependencies": {
-    "@aws-sdk/client-dynamodb": "^3.1194.0",
+    "@aws-sdk/client-dynamodb": "^3.1197.0",
     "@aws-sdk/util-dynamodb": "^3.996.11",
     "@google-cloud/firestore": "^9.4.1",
     "@vitest/coverage-v8": "^5.1.2",
