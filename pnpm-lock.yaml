@@ -264,11 +264,11 @@ importers:
   packages/examples/with-dynamodb:
     dependencies:
       '@aws-sdk/client-dynamodb':
-        specifier: ^3.1194.0
-        version: 3.1194.0
+        specifier: ^3.1197.0
+        version: 3.1197.0
       '@aws-sdk/util-dynamodb':
         specifier: ^3.996.11
-        version: 3.996.11(@aws-sdk/client-dynamodb@3.1194.0)
+        version: 3.996.11(@aws-sdk/client-dynamodb@3.1197.0)
       '@reaatech/circuit-breaker-agents':
         specifier: workspace:*
         version: link:../../agents
@@ -319,11 +319,11 @@ importers:
         version: link:../core
     devDependencies:
       '@aws-sdk/client-dynamodb':
-        specifier: ^3.1194.0
-        version: 3.1194.0
+        specifier: ^3.1197.0
+        version: 3.1197.0
       '@aws-sdk/util-dynamodb':
         specifier: ^3.996.11
-        version: 3.996.11(@aws-sdk/client-dynamodb@3.1194.0)
+        version: 3.996.11(@aws-sdk/client-dynamodb@3.1197.0)
       '@google-cloud/firestore':
         specifier: ^9.4.1
         version: 9.4.1
@@ -345,8 +345,8 @@ importers:
 
 packages:
 
-  '@aws-sdk/client-dynamodb@3.1194.0':
-    resolution: {integrity: sha512-fklGaWJA+4ULQxx5pwayXWNY986Au8boCCEocWwyKYGYtbs0LdAiEOiyxWqpk/TAICl/LL77AAg3c0iXRRyQeA==}
+  '@aws-sdk/client-dynamodb@3.1197.0':
+    resolution: {integrity: sha512-IYsuA6EhVWOm2L6xPiYnsvCvHGjoORR1z/bLzw4ezdiL/Ldxg7Jcj4qoaDsJPy2hh2bsbB4BISkRlkji44/eLA==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/core@3.982.2':
@@ -2039,7 +2039,7 @@ packages:
 
 snapshots:
 
-  '@aws-sdk/client-dynamodb@3.1194.0':
+  '@aws-sdk/client-dynamodb@3.1197.0':
     dependencies:
       '@aws-sdk/core': 3.982.2
       '@aws-sdk/credential-provider-node': 3.973.2
@@ -2200,9 +2200,9 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/util-dynamodb@3.996.11(@aws-sdk/client-dynamodb@3.1194.0)':
+  '@aws-sdk/util-dynamodb@3.996.11(@aws-sdk/client-dynamodb@3.1197.0)':
     dependencies:
-      '@aws-sdk/client-dynamodb': 3.1194.0
+      '@aws-sdk/client-dynamodb': 3.1197.0
       tslib: 2.9.1
 
   '@aws-sdk/xml-builder@3.972.45':
